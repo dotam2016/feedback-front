@@ -130,6 +130,16 @@ describe('FeedbacksPage', () => {
     expect(await screen.findByText('Không có feedback nào phù hợp.')).toBeInTheDocument()
   })
 
+  it('shows the fallback error message when the backend is unreachable', async () => {
+    server.use(
+      http.get(`${api.defaults.baseURL}/feedbacks`, () => HttpResponse.error()),
+      http.get(`${api.defaults.baseURL}/issues`, () => HttpResponse.json([])),
+    )
+    renderPage()
+
+    expect(await screen.findByText('Không tải được danh sách feedback.')).toBeInTheDocument()
+  })
+
   it('navigates to the feedback detail page when a row is clicked', async () => {
     mockEndpoints()
     const user = userEvent.setup()

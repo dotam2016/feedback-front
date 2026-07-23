@@ -60,7 +60,8 @@ export function FeedbacksPage() {
 
   const allFeedbacks = feedbacksQuery.data ?? []
   const pageCount = Math.max(1, Math.ceil(allFeedbacks.length / pageSize))
-  const pagedFeedbacks = allFeedbacks.slice((page - 1) * pageSize, page * pageSize)
+  const currentPage = Math.min(page, pageCount)
+  const pagedFeedbacks = allFeedbacks.slice((currentPage - 1) * pageSize, currentPage * pageSize)
 
   const updateFilter = (key: 'status' | 'priority', value: string) => {
     setSearchParams(
@@ -121,7 +122,11 @@ export function FeedbacksPage() {
         isLoading={feedbacksQuery.isPending}
         isError={feedbacksQuery.isError}
         loadingMessage="Đang tải feedback..."
-        errorMessage={feedbacksQuery.error?.message.join(' ') ?? 'Không tải được danh sách feedback.'}
+        errorMessage={
+          Array.isArray(feedbacksQuery.error?.message)
+            ? feedbacksQuery.error.message.join(' ')
+            : 'Không tải được danh sách feedback.'
+        }
         emptyMessage="Không có feedback nào phù hợp."
         onRowClick={(feedback) => navigate(PATHS.feedbackDetail(feedback.id))}
       />
@@ -156,7 +161,7 @@ export function FeedbacksPage() {
             Trước
           </Button>
           <span className="text-sm text-muted-foreground">
-            Trang {page} / {pageCount}
+            Trang {currentPage} / {pageCount}
           </span>
           <Button
             variant="outline"
