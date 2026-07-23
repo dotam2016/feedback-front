@@ -26,6 +26,7 @@ interface TableDataProps<TData> {
   emptyMessage?: string
   rowSelection?: RowSelectionState
   onRowSelectionChange?: OnChangeFn<RowSelectionState>
+  onRowClick?: (row: TData) => void
   getRowId?: (row: TData) => string
   className?: string
 }
@@ -40,6 +41,7 @@ export function TableData<TData>({
   emptyMessage = 'No data available.',
   rowSelection,
   onRowSelectionChange,
+  onRowClick,
   getRowId,
   className,
 }: TableDataProps<TData>) {
@@ -98,7 +100,12 @@ export function TableData<TData>({
           {!isLoading &&
             !isError &&
             table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id} data-state={row.getIsSelected() && 'selected'}>
+              <TableRow
+                key={row.id}
+                data-state={row.getIsSelected() && 'selected'}
+                onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+                className={onRowClick ? 'cursor-pointer' : undefined}
+              >
                 {row.getVisibleCells().map((cell) => (
                   <TableCell key={cell.id} className="text-center">
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
