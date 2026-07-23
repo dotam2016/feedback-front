@@ -11,3 +11,12 @@ afterAll(() => server.close())
 window.HTMLElement.prototype.hasPointerCapture = () => false
 window.HTMLElement.prototype.releasePointerCapture = () => {}
 window.HTMLElement.prototype.scrollIntoView = () => {}
+
+// Radix's RadioGroupItem/Checkbox bubble inputs (react-use-size) observe their
+// control's size via ResizeObserver, which jsdom doesn't implement.
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+window.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver
