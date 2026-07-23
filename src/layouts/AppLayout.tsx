@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronRight, Home, LogOut, Moon, PanelLeft, Sun } from 'lucide-react'
+import { ChevronRight, Home, LogOut, MessageSquare, Moon, PanelLeft, Sun } from 'lucide-react'
 import { useUIStore } from '@/stores/ui.store'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,10 @@ import { APP_NAME, ROLE_LABEL } from '@/constants/constant'
 import { PATHS } from '@/routes/paths'
 import { useLoginProfile, useLogoutMutation, useMeQuery } from '@/hooks/useAuth'
 
-const navItems = [{ to: PATHS.dashboard, label: 'Dashboard', icon: Home, end: true }]
+const navItems = [
+  { to: PATHS.dashboard, label: 'Dashboard', icon: Home, end: true },
+  { to: PATHS.feedbacks, label: 'Feedbacks', icon: MessageSquare, end: false },
+]
 
 function Breadcrumb() {
   const location = useLocation()
