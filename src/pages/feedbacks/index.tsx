@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TableData } from '@/components/TableData'
 import {
@@ -39,9 +39,11 @@ export function FeedbacksPage() {
   const status = isFeedbackStatus(statusParam) ? statusParam : undefined
   const priority = isFeedbackPriority(priorityParam) ? priorityParam : undefined
 
-  useEffect(() => {
+  const [appliedFilters, setAppliedFilters] = useState({ status, priority })
+  if (appliedFilters.status !== status || appliedFilters.priority !== priority) {
+    setAppliedFilters({ status, priority })
     setPage(1)
-  }, [status, priority])
+  }
 
   const feedbacksQuery = useFeedbacksQuery({ status, priority })
   const issuesQuery = useIssuesQuery()
