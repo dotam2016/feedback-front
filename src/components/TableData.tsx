@@ -1,0 +1,113 @@
+import {
+  type ColumnDef,
+  type OnChangeFn,
+  type RowSelectionState,
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+} from '@tanstack/react-table'
+import { cn } from '@/lib/utils'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+
+interface TableDataProps<TData> {
+  columns: ColumnDef<TData, unknown>[]
+  data: TData[]
+  isLoading?: boolean
+  isError?: boolean
+  loadingMessage?: string
+  errorMessage?: string
+  emptyMessage?: string
+  rowSelection?: RowSelectionState
+  onRowSelectionChange?: OnChangeFn<RowSelectionState>
+  getRowId?: (row: TData) => string
+  className?: string
+}
+
+export function TableData<TData>({
+  columns,
+  data,
+  isLoading = false,
+  isError = false,
+  loadingMessage = 'Loading...',
+  errorMessage = 'Failed to load data.',
+  emptyMessage = 'No data available.',
+  rowSelection,
+  onRowSelectionChange,
+  getRowId,
+  className,
+}: TableDataProps<TData>) {
+  const table = useReactTable({
+    data,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+    getRowId,
+    enableRowSelection: !!onRowSelectionChange,
+    onRowSelectionChange,
+    state: {
+      ...(rowSelection !== undefined ? { rowSelection } : {}),
+    },
+  })
+
+  return (
+    <div className={cn('overflow-hidden rounded-lg border border-border', className)}>
+      <Table>
+        <TableHeader className="bg-muted/50">
+          {table.getHeaderGroups().map((headerGroup) => (
+            <TableRow key={headerGroup.id} className="hover:bg-transparent">
+              {headerGroup.headers.map((header) => (
+                <TableHead key={header.id} className="text-center">
+                  {header.isPlaceholder
+                    ? null
+                    : flexRender(header.column.columnDef.header, header.getContext())}
+                </TableHead>
+              ))}
+            </TableRow>
+          ))}
+        </TableHeader>
+        <TableBody>
+          {isLoading && (
+            <TableRow className="hover:bg-transparent">
+              <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground">
+                {loadingMessage}
+              </TableCell>
+            </TableRow>
+          )}
+          {!isLoading && isError && (
+            <TableRow className="hover:bg-transparent">
+              <TableCell colSpan={columns.length} className="h-32 text-center text-destructive">
+                {errorMessage}
+              </TableCell>
+            </TableRow>
+          )}
+          {!isLoading &&
+            !isError &&
+            table.getRowModel().rows.length === 0 && (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground">
+                  {emptyMessage}
+                </TableCell>
+              </TableRow>
+            )}
+          {!isLoading &&
+            !isError &&
+            table.getRowModel().rows.map((row) => (
+              <TableRow key={row.id} data-state={row.getIsSelected() && 'selected'}>
+                {row.getVisibleCells().map((cell) => (
+                  <TableCell key={cell.id} className="text-center">
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}

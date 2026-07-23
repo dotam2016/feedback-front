@@ -1,0 +1,167 @@
+import { useEffect } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { ChevronRight, Home, LogOut, Moon, PanelLeft, Sun } from 'lucide-react'
+import { useUIStore } from '@/stores/ui.store'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { APP_NAME, ROLE_LABEL } from '@/constants/constant'
+import { PATHS } from '@/routes/paths'
+import { useLoginProfile, useLogoutMutation, useMeQuery } from '@/hooks/useAuth'
+
+const navItems = [{ to: PATHS.dashboard, label: 'Dashboard', icon: Home, end: true }]
+
+function Breadcrumb() {
+  const location = useLocation()
+  const activeItem =
+    navItems.find((item) =>
+      item.end ? location.pathname === item.to : location.pathname.startsWith(item.to),
+    ) ?? navItems[0]
+
+  return (
+    <nav className="flex items-center gap-2 text-sm text-muted-foreground">
+      <Home className="size-4" />
+      <span>{APP_NAME}</span>
+      <ChevronRight className="size-3.5" />
+      <span className="font-medium text-primary uppercase">{activeItem.label}</span>
+    </nav>
+  )
+}
+
+/** Fades/collapses without unmounting, so the sidebar-width transition stays in sync instead of popping. */
+function CollapsibleText({
+  isVisible,
+  className,
+  children,
+}: {
+  isVisible: boolean
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <span
+      className={cn(
+        'overflow-hidden whitespace-nowrap transition-opacity duration-200 ease-in-out',
+        isVisible ? 'opacity-100 delay-100' : 'opacity-0 delay-0',
+        className,
+      )}
+    >
+      {children}
+    </span>
+  )
+}
+
+export function AppLayout() {
+  const navigate = useNavigate()
+  const isSidebarOpen = useUIStore((state) => state.isSidebarOpen)
+  const toggleSidebar = useUIStore((state) => state.toggleSidebar)
+  const isDarkMode = useUIStore((state) => state.isDarkMode)
+  const toggleDarkMode = useUIStore((state) => state.toggleDarkMode)
+  const meQuery = useMeQuery()
+  const loginProfile = useLoginProfile()
+  const logoutMutation = useLogoutMutation()
+
+  useEffect(() => {
+    const root = document.documentElement
+    // Suspend all transitions while the theme class flips, then restore them
+    // on the next frame — otherwise every element's own color transition
+    // fires at a slightly different time and the swap reads as a stutter.
+    root.classList.add('theme-transitioning')
+    root.classList.toggle('dark', isDarkMode)
+    const raf = requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        root.classList.remove('theme-transitioning')
+      })
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [isDarkMode])
+
+  const displayName = loginProfile.data?.name ?? ''
+  const roleLabel = meQuery.data ? (ROLE_LABEL[meQuery.data.role] ?? meQuery.data.role) : ''
+  const avatarInitial = (displayName || roleLabel).charAt(0).toUpperCase() || '?'
+
+  const handleLogout = () => {
+    logoutMutation.mutate(undefined, {
+      onSuccess: () => navigate(PATHS.gate),
+    })
+  }
+
+  return (
+    <div className="flex min-h-svh">
+      <aside
+        className={cn(
+          'sticky top-0 flex h-svh min-w-0 shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-in-out',
+          isSidebarOpen ? 'w-64' : 'w-16',
+        )}
+      >
+        <div className="flex h-16 flex-col justify-center px-5">
+          <span className="text-xl font-bold whitespace-nowrap text-primary">{APP_NAME}</span>
+        </div>
+        <nav className="flex flex-1 flex-col gap-1 px-3 py-2">
+          {navItems.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                cn(
+                  'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                  isActive
+                    ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                    : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground',
+                )
+              }
+            >
+              <Icon className="size-4 shrink-0" />
+              <CollapsibleText isVisible={isSidebarOpen}>{label}</CollapsibleText>
+            </NavLink>
+          ))}
+        </nav>
+        <CollapsibleText
+          isVisible={isSidebarOpen}
+          className="px-5 py-4 text-xs text-muted-foreground"
+        >
+          © {new Date().getFullYear()} {APP_NAME}
+        </CollapsibleText>
+      </aside>
+
+      <div className="flex flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="icon" onClick={toggleSidebar}>
+              <PanelLeft className="size-4" />
+            </Button>
+            <NavLink to={PATHS.dashboard} className="inline-flex">
+              <Button variant="ghost" size="icon">
+                <Home className="size-4" />
+              </Button>
+            </NavLink>
+            <Button variant="ghost" size="sm" onClick={toggleDarkMode}>
+              {isDarkMode ? <Sun className="size-4" /> : <Moon className="size-4" />}
+              {isDarkMode ? 'Light' : 'Dark'}
+            </Button>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="flex size-8 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">
+              {avatarInitial}
+            </div>
+            <div className="flex flex-col leading-tight">
+              <span className="text-sm font-medium">{displayName || roleLabel}</span>
+              {displayName && <span className="text-xs text-muted-foreground">{roleLabel}</span>}
+            </div>
+            <Button variant="ghost" size="icon" onClick={handleLogout}>
+              <LogOut className="size-4" />
+            </Button>
+          </div>
+        </header>
+
+        <main className="flex-1 p-6">
+          <Breadcrumb />
+          <div className="mt-6">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+    </div>
+  )
+}

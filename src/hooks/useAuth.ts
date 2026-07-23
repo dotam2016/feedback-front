@@ -1,0 +1,98 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { authService } from '@/services/auth.service'
+import { accountService } from '@/services/account.service'
+import { useAuthStore } from '@/stores/auth.store'
+import type { ApiErrorBody } from '@/lib/axios'
+import type {
+  ChangePasswordPayload,
+  GatePayload,
+  GateResponse,
+  LoginPayload,
+  LoginResponse,
+  MeResponse,
+} from '@/types/auth'
+
+const ME_QUERY_KEY = ['auth', 'me'] as const
+const PROFILE_QUERY_KEY = ['auth', 'profile'] as const
+
+export const GATE_NOT_PASSED_MESSAGE = 'App access gate not passed.'
+
+export function useMeQuery() {
+  return useQuery<MeResponse, ApiErrorBody>({
+    queryKey: ME_QUERY_KEY,
+    queryFn: authService.me,
+    retry: false,
+    // retryOnMount (distinct from `retry`) governs whether a query with no
+    // successful data yet (our case: unauthenticated → always errors, never
+    // has `data`) re-fetches every time it's observed. It defaults to true,
+    // which caused every render/observer touch to refire the request in an
+    // infinite loop — confirmed via a real browser run. Freshness after
+    // login/logout is handled explicitly via invalidateQueries/removeQueries.
+    retryOnMount: false,
+  })
+}
+
+/** Cache-only: populated by useLoginMutation's onSuccess. Resets to null on hard refresh (see Global Constraints). */
+export function useLoginProfile() {
+  return useQuery<LoginResponse | null>({
+    queryKey: PROFILE_QUERY_KEY,
+    queryFn: () => Promise.resolve(null),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  })
+}
+
+export function useGateMutation() {
+  const markGatePassed = useAuthStore((state) => state.markGatePassed)
+
+  return useMutation<GateResponse, ApiErrorBody, GatePayload>({
+    mutationFn: authService.gate,
+    onSuccess: () => markGatePassed(),
+  })
+}
+
+export function useLoginMutation() {
+  const queryClient = useQueryClient()
+  const clearGatePassed = useAuthStore((state) => state.clearGatePassed)
+
+  return useMutation<LoginResponse, ApiErrorBody, LoginPayload>({
+    mutationFn: authService.login,
+    onSuccess: (data) => {
+      queryClient.setQueryData(PROFILE_QUERY_KEY, data)
+      queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY })
+    },
+    onError: (error) => {
+      if (error.message.includes(GATE_NOT_PASSED_MESSAGE)) {
+        clearGatePassed()
+      }
+    },
+  })
+}
+
+export function useLogoutMutation() {
+  const queryClient = useQueryClient()
+  const clearGatePassed = useAuthStore((state) => state.clearGatePassed)
+
+  return useMutation<void, ApiErrorBody, void>({
+    mutationFn: authService.logout,
+    onSettled: () => {
+      // Backend clears app_gate_token on logout too (confirmed via curl), so drop the local hint as well.
+      clearGatePassed()
+      queryClient.setQueryData(PROFILE_QUERY_KEY, null)
+      queryClient.removeQueries({ queryKey: ME_QUERY_KEY })
+    },
+  })
+}
+
+export function useChangePasswordMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation<void, ApiErrorBody, ChangePasswordPayload>({
+    mutationFn: accountService.changeMyPassword,
+    onSuccess: () => {
+      queryClient.setQueryData<LoginResponse | null>(PROFILE_QUERY_KEY, (current) =>
+        current ? { ...current, mustChangePassword: false } : current,
+      )
+    },
+  })
+}
