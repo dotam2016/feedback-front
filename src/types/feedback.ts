@@ -1,0 +1,20 @@
+export type FeedbackStatus = 'open' | 'in_progress' | 'resolved' | 'closed'
+export type FeedbackPriority = 'low' | 'medium' | 'high' | 'urgent'
+
+export interface Feedback {
+  id: string
+  issueId: string
+  reviewerId: string
+  title: string
+  description: string
+  status: FeedbackStatus
+  priority: FeedbackPriority
+  createdAt: string
+  updatedAt: string
+  closedAt: string | null
+}
+
+export interface FeedbackListParams {
+  status?: FeedbackStatus
+  priority?: FeedbackPriority
+}
