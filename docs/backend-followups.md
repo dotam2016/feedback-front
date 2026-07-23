@@ -89,6 +89,44 @@ sau này dùng được, không phải đoán/curl thủ công.
 
 ---
 
+## 4. [Bug thật, không phải setup sai] `CORS_ORIGIN` nhiều giá trị bị nối bằng dấu phẩy vào header, không phải reflect đúng origin đang gọi
+
+**Vấn đề:** `.env` của BE khai báo `CORS_ORIGIN=http://localhost:5174,http://localhost:5173`
+(nhiều origin, phân tách bằng dấu phẩy). Nhưng response CORS preflight lại trả
+nguyên chuỗi đó vào header `Access-Control-Allow-Origin`, thay vì kiểm tra
+origin thực tế của request rồi chỉ echo lại đúng 1 origin khớp:
+
+```bash
+curl -s -i -X OPTIONS http://localhost:3000/auth/gate \
+  -H "Origin: http://localhost:5173" \
+  -H "Access-Control-Request-Method: POST" \
+  -H "Access-Control-Request-Headers: content-type"
+# => Access-Control-Allow-Origin: http://localhost:5174,http://localhost:5173
+```
+
+`Access-Control-Allow-Origin` theo spec CORS chỉ được là **một** origin (hoặc
+`*`), không được là danh sách — trình duyệt thật (đã verify bằng Playwright/
+Chromium thật, không phải curl) từ chối thẳng response này, khiến mọi
+request từ FE (bất kể chạy ở cổng nào trong danh sách) đều fail với lỗi
+"Network Error" phía axios. `curl` không phát hiện ra vì CORS chỉ được trình
+duyệt enforce, không phải server-side.
+
+**Cách tái hiện:** set `CORS_ORIGIN` với 2 origin trở lên, curl preflight như
+trên, quan sát header trả về là chuỗi nối dấu phẩy thay vì 1 origin khớp
+request.
+
+**Đề xuất fix:** Sửa cấu hình CORS (`app.enableCors({...})` phía NestJS) để
+`origin` là một hàm/array thật sự kiểm tra `req.headers.origin` có nằm trong
+danh sách `CORS_ORIGIN.split(',')` hay không, rồi chỉ echo lại đúng origin đó
+— không nối chuỗi nguyên văn env var vào header.
+
+**Ghi chú:** phát hiện lúc chạy lại E2E test (`e2e/feedbacks-filter.spec.ts`)
+sau khi backend bị restart giữa chừng với `.env` đã có 2 origin — test này
+đã pass nhiều lần trước đó trong cùng phiên làm việc khi BE chỉ có 1 origin
+đúng. Không phải lỗi ở phía FE.
+
+---
+
 ## Đã verify không có vấn đề (để tránh nghi ngờ nhầm)
 
 - CORS + cookie (`withCredentials`) hoạt động đúng, `Access-Control-Allow-Credentials: true`
