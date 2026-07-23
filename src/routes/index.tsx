@@ -5,6 +5,7 @@ import { LoginPage } from '@/pages/login'
 import { GatePage } from '@/pages/gate'
 import { ForcePasswordChangePage } from '@/pages/force-password-change'
 import { FeedbacksPage } from '@/pages/feedbacks'
+import { FeedbackCreatePage } from '@/pages/feedback-create'
 import { FeedbackDetailPage } from '@/pages/feedback-detail'
 import { AuthGate } from '@/routes/AuthGate'
 import { RequireFullAuth } from '@/routes/RequireFullAuth'
@@ -26,6 +27,7 @@ export const router = createBrowserRouter([
               // Child paths are relative to the parent route, unlike PATHS (used for absolute navigation).
               { index: true, element: <Navigate to={PATHS.dashboard} replace /> },
               { path: 'dashboard', element: <DashboardPage /> },
+              { path: 'feedbacks/new', element: <FeedbackCreatePage /> },
               { path: 'feedbacks', element: <FeedbacksPage /> },
               { path: 'feedbacks/:feedbackId', element: <FeedbackDetailPage /> },
             ],

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Plus } from 'lucide-react'
 import { TableData } from '@/components/TableData'
 import {
   Select,
@@ -12,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { FEEDBACK_PRIORITY_LABEL, FEEDBACK_STATUS_LABEL, PAGE_SIZE_OPTIONS } from '@/constants/constant'
 import { PATHS } from '@/routes/paths'
 import { useFeedbacksQuery, useIssuesQuery } from '@/hooks/useFeedbacks'
+import { useMeQuery } from '@/hooks/useAuth'
 import type { FeedbackPriority, FeedbackStatus } from '@/types/feedback'
 import type { Issue } from '@/types/issue'
 import { createFeedbackColumns } from './columns'
@@ -30,6 +32,7 @@ function isFeedbackPriority(value: string | null): value is FeedbackPriority {
 
 export function FeedbacksPage() {
   const navigate = useNavigate()
+  const meQuery = useMeQuery()
   const [searchParams, setSearchParams] = useSearchParams()
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<number>(PAGE_SIZE_OPTIONS[0])
@@ -80,7 +83,15 @@ export function FeedbacksPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Feedbacks</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Feedbacks</h1>
+        {meQuery.data?.role === 'reviewer' && (
+          <Button onClick={() => navigate(PATHS.feedbackCreate)}>
+            <Plus className="size-4" />
+            Tạo feedback
+          </Button>
+        )}
+      </div>
 
       <div className="flex flex-wrap items-center gap-3">
         <Select value={status ?? ALL_VALUE} onValueChange={(value) => updateFilter('status', value)}>

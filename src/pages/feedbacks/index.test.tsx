@@ -150,4 +150,24 @@ describe('FeedbacksPage', () => {
 
     expect(await screen.findByText('Detail page')).toBeInTheDocument()
   })
+
+  it('shows the "+ Tạo feedback" button for a reviewer', async () => {
+    mockEndpoints()
+    renderPage()
+
+    expect(await screen.findByRole('button', { name: 'Tạo feedback' })).toBeInTheDocument()
+  })
+
+  it('hides the "+ Tạo feedback" button for a developer', async () => {
+    server.use(
+      http.get(`${api.defaults.baseURL}/auth/me`, () =>
+        HttpResponse.json({ type: 'session', sub: 'dev-x', role: 'developer', iat: 0, exp: 0 }),
+      ),
+    )
+    mockEndpoints()
+    renderPage()
+    await screen.findByText('Unhandled null check')
+
+    expect(screen.queryByRole('button', { name: 'Tạo feedback' })).not.toBeInTheDocument()
+  })
 })
