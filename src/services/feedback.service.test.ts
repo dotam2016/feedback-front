@@ -45,3 +45,62 @@ describe('issueService.list', () => {
     expect(issues).toEqual([{ id: '1' }])
   })
 })
+
+describe('feedbackService.create', () => {
+  it('posts the payload and returns the created feedback', async () => {
+    const created = {
+      id: 'f1',
+      issueId: 'issue-1',
+      reviewerId: 'r1',
+      title: 'New feedback',
+      description: '',
+      status: 'open',
+      priority: 'medium',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      closedAt: null,
+    }
+    server.use(
+      http.post(`${api.defaults.baseURL}/feedbacks`, async ({ request }) => {
+        const body = await request.json()
+        expect(body).toEqual({ issueId: 'issue-1', title: 'New feedback', priority: 'medium' })
+        return HttpResponse.json(created, { status: 201 })
+      }),
+    )
+
+    const feedback = await feedbackService.create({
+      issueId: 'issue-1',
+      title: 'New feedback',
+      priority: 'medium',
+    })
+
+    expect(feedback).toEqual(created)
+  })
+})
+
+describe('issueService.create', () => {
+  it('posts the payload and returns the created issue', async () => {
+    const created = {
+      id: 'issue-1',
+      repoId: 'repo-1',
+      issueUrl: null,
+      issueTitle: 'New issue',
+      issueIid: null,
+      issueCreatedAt: null,
+      issueStatus: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    }
+    server.use(
+      http.post(`${api.defaults.baseURL}/issues`, async ({ request }) => {
+        const body = await request.json()
+        expect(body).toEqual({ repoId: 'repo-1', issueTitle: 'New issue' })
+        return HttpResponse.json(created, { status: 201 })
+      }),
+    )
+
+    const issue = await issueService.create({ repoId: 'repo-1', issueTitle: 'New issue' })
+
+    expect(issue).toEqual(created)
+  })
+})

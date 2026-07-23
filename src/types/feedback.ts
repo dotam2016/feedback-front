@@ -18,3 +18,11 @@ export interface FeedbackListParams {
   status?: FeedbackStatus
   priority?: FeedbackPriority
 }
+
+export interface CreateFeedbackPayload {
+  issueId: string
+  title: string
+  description?: string
+  priority?: FeedbackPriority
+  assigneeIds?: string[]
+}
