@@ -15,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Skeleton } from '@/components/ui/skeleton'
 
 interface TableDataProps<TData> {
   columns: ColumnDef<TData, unknown>[]
@@ -24,6 +25,7 @@ interface TableDataProps<TData> {
   loadingMessage?: string
   errorMessage?: string
   emptyMessage?: string
+  loadingRowCount?: number
   rowSelection?: RowSelectionState
   onRowSelectionChange?: OnChangeFn<RowSelectionState>
   onRowClick?: (row: TData) => void
@@ -39,6 +41,7 @@ export function TableData<TData>({
   loadingMessage = 'Loading...',
   errorMessage = 'Failed to load data.',
   emptyMessage = 'No data available.',
+  loadingRowCount = 5,
   rowSelection,
   onRowSelectionChange,
   onRowClick,
@@ -75,11 +78,22 @@ export function TableData<TData>({
         </TableHeader>
         <TableBody>
           {isLoading && (
-            <TableRow className="hover:bg-transparent">
-              <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground">
-                {loadingMessage}
-              </TableCell>
-            </TableRow>
+            <>
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={columns.length} className="sr-only">
+                  {loadingMessage}
+                </TableCell>
+              </TableRow>
+              {Array.from({ length: loadingRowCount }).map((_, rowIndex) => (
+                <TableRow key={`skeleton-row-${rowIndex}`} className="hover:bg-transparent">
+                  {columns.map((_, columnIndex) => (
+                    <TableCell key={columnIndex} className="text-center">
+                      <Skeleton className="mx-auto h-4 w-3/4" />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </>
           )}
           {!isLoading && isError && (
             <TableRow className="hover:bg-transparent">

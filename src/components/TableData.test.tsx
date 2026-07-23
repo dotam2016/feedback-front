@@ -33,4 +33,17 @@ describe('TableData', () => {
     const row = screen.getByText('Alice').closest('tr')
     expect(row).not.toHaveClass('cursor-pointer')
   })
+
+  it('renders skeleton placeholder rows instead of real data while loading', () => {
+    const { container } = render(<TableData columns={columns} data={data} isLoading />)
+
+    expect(screen.queryByText('Alice')).not.toBeInTheDocument()
+    expect(container.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
+  })
+
+  it('announces the loading message for screen readers while showing skeletons', () => {
+    render(<TableData columns={columns} data={data} isLoading loadingMessage="Đang tải..." />)
+
+    expect(screen.getByText('Đang tải...')).toBeInTheDocument()
+  })
 })
