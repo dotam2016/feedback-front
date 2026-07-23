@@ -16,7 +16,7 @@
 - E2E tests live in `e2e/*.spec.ts` at the repo root (not under `src`, since they aren't tied to one page/component).
 - npm scripts must be exactly: `test` → `vitest run`, `test:watch` → `vitest`, `test:e2e` → `playwright test`.
 - No CI setup, no `eslint-plugin-testing-library` — explicitly out of scope for this plan (see spec `docs/superpowers/specs/2026-07-23-fe-test-tooling-design.md`).
-- This directory is **not a git repository** (`git status` fails) — no `git add`/`git commit` steps in this plan. Skip straight from "verify" to the next task.
+- Repo was just initialized (`git init`) with one root commit (`chore: initial commit`) containing the full pre-existing codebase. Each task below ends with its own commit — stage only the files that task created/modified, never a blanket `git add -A`.
 - Backend (NestJS) is expected reachable at `http://localhost:3000` (`VITE_API_BASE_URL` in `.env`) and frontend dev server at `http://localhost:5173` for the E2E task — both were confirmed running during spec research.
 
 ---
@@ -35,7 +35,7 @@ Run:
 ```bash
 pnpm add -D vitest jsdom @testing-library/react @testing-library/jest-dom @testing-library/user-event msw @playwright/test
 ```
-Expected: command exits 0, `package.json` `devDependencies` now includes all 7 packages (check with `git diff package.json` equivalent — since there's no git, just re-read `package.json` and confirm the new entries are present).
+Expected: command exits 0, `package.json` `devDependencies` now includes all 7 packages (`git diff package.json` to confirm).
 
 - [ ] **Step 2: Install the Chromium browser binary for Playwright**
 
@@ -44,6 +44,13 @@ Run:
 pnpm exec playwright install chromium
 ```
 Expected: output ends with something like `Chromium ... downloaded to ...` (or `is already installed` if cached). Exit code 0.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add package.json pnpm-lock.yaml
+git commit -m "chore: add vitest, testing-library, msw, and playwright dev dependencies"
+```
 
 ---
 
@@ -129,6 +136,13 @@ pnpm test
 ```
 Expected: `Test Files  1 passed (1)`, `Tests  2 passed (2)`, exit code 0.
 
+- [ ] **Step 6: Commit**
+
+```bash
+git add vite.config.ts package.json src/test/setup.ts src/lib/utils.test.ts
+git commit -m "test: wire vitest into vite.config.ts and add a cn() smoke test"
+```
+
 ---
 
 ### Task 3: MSW request mocking, wired into the shared axios instance
@@ -211,6 +225,13 @@ pnpm test
 ```
 Expected: `Test Files  2 passed (2)`, `Tests  3 passed (3)`, exit code 0.
 
+- [ ] **Step 6: Commit**
+
+```bash
+git add src/test/msw/handlers.ts src/test/msw/server.ts src/test/setup.ts src/test/msw/server.test.ts
+git commit -m "test: add MSW server wired into the shared axios instance"
+```
+
 ---
 
 ### Task 4: Component test with React Testing Library + user-event
@@ -254,6 +275,13 @@ Run:
 pnpm test
 ```
 Expected: `Test Files  3 passed (3)`, `Tests  4 passed (4)`, exit code 0.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add src/components/ui/button.test.tsx
+git commit -m "test: add Button component test with React Testing Library"
+```
 
 ---
 
@@ -324,6 +352,13 @@ Run:
 pnpm test:e2e
 ```
 Expected: `1 passed`, exit code 0. (First run may print a note if it starts the dev server itself via `webServer`; if a dev server is already running on port 5173, Playwright reuses it per `reuseExistingServer: true`.)
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add playwright.config.ts e2e/smoke.spec.ts package.json
+git commit -m "test: add Playwright E2E smoke test for the gate page"
+```
 
 ---
 
