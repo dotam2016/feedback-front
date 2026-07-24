@@ -6,7 +6,7 @@ export interface Feedback {
   issueId: string
   reviewerId: string
   title: string
-  description: string
+  description: string | null
   status: FeedbackStatus
   priority: FeedbackPriority
   createdAt: string
@@ -25,4 +25,11 @@ export interface CreateFeedbackPayload {
   description?: string
   priority?: FeedbackPriority
   assigneeIds?: string[]
+}
+
+export interface UpdateFeedbackPayload {
+  title?: string
+  description?: string
+  status?: FeedbackStatus
+  priority?: FeedbackPriority
 }

@@ -104,3 +104,77 @@ describe('issueService.create', () => {
     expect(issue).toEqual(created)
   })
 })
+
+describe('feedbackService.getById', () => {
+  it('fetches a single feedback by id', async () => {
+    const feedback = {
+      id: 'f1',
+      issueId: 'issue-1',
+      reviewerId: 'r1',
+      title: 'Feedback 1',
+      description: null,
+      status: 'open',
+      priority: 'medium',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      closedAt: null,
+    }
+    server.use(http.get(`${api.defaults.baseURL}/feedbacks/f1`, () => HttpResponse.json(feedback)))
+
+    const result = await feedbackService.getById('f1')
+
+    expect(result).toEqual(feedback)
+  })
+})
+
+describe('feedbackService.update', () => {
+  it('patches the payload and returns the updated feedback', async () => {
+    const updated = {
+      id: 'f1',
+      issueId: 'issue-1',
+      reviewerId: 'r1',
+      title: 'Updated title',
+      description: null,
+      status: 'in_progress',
+      priority: 'medium',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+      closedAt: null,
+    }
+    server.use(
+      http.patch(`${api.defaults.baseURL}/feedbacks/f1`, async ({ request }) => {
+        const body = await request.json()
+        expect(body).toEqual({ title: 'Updated title', status: 'in_progress' })
+        return HttpResponse.json(updated)
+      }),
+    )
+
+    const result = await feedbackService.update('f1', {
+      title: 'Updated title',
+      status: 'in_progress',
+    })
+
+    expect(result).toEqual(updated)
+  })
+})
+
+describe('issueService.getById', () => {
+  it('fetches a single issue by id', async () => {
+    const issue = {
+      id: 'issue-1',
+      repoId: 'repo-1',
+      issueUrl: null,
+      issueTitle: 'Issue 1',
+      issueIid: null,
+      issueCreatedAt: null,
+      issueStatus: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    }
+    server.use(http.get(`${api.defaults.baseURL}/issues/issue-1`, () => HttpResponse.json(issue)))
+
+    const result = await issueService.getById('issue-1')
+
+    expect(result).toEqual(issue)
+  })
+})

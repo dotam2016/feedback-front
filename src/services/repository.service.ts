@@ -7,6 +7,11 @@ export const repositoryService = {
     return data
   },
 
+  async getById(id: string): Promise<Repository> {
+    const { data } = await api.get<Repository>(`/repositories/${id}`)
+    return data
+  },
+
   async create(payload: CreateRepositoryPayload): Promise<Repository> {
     const { data } = await api.post<Repository>('/repositories', payload)
     return data

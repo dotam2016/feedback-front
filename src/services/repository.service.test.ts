@@ -38,3 +38,15 @@ describe('repositoryService.create', () => {
     expect(repository).toEqual(REPOSITORY)
   })
 })
+
+describe('repositoryService.getById', () => {
+  it('fetches a single repository by id', async () => {
+    server.use(
+      http.get(`${api.defaults.baseURL}/repositories/repo-1`, () => HttpResponse.json(REPOSITORY)),
+    )
+
+    const repository = await repositoryService.getById('repo-1')
+
+    expect(repository).toEqual(REPOSITORY)
+  })
+})
