@@ -8,14 +8,14 @@ import type { VariantProps } from 'class-variance-authority'
 
 type BadgeVariant = VariantProps<typeof badgeVariants>['variant']
 
-const STATUS_BADGE_VARIANT: Record<FeedbackStatus, BadgeVariant> = {
+export const STATUS_BADGE_VARIANT: Record<FeedbackStatus, BadgeVariant> = {
   open: 'outline',
   in_progress: 'secondary',
   resolved: 'default',
   closed: 'outline',
 }
 
-const PRIORITY_BADGE_VARIANT: Record<FeedbackPriority, BadgeVariant> = {
+export const PRIORITY_BADGE_VARIANT: Record<FeedbackPriority, BadgeVariant> = {
   low: 'secondary',
   medium: 'secondary',
   high: 'default',

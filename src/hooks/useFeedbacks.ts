@@ -121,7 +121,13 @@ export function useUpdateFeedbackMutation(feedbackId: string) {
     mutationFn: (payload) => feedbackService.update(feedbackId, payload),
     onSuccess: (feedback) => {
       queryClient.setQueryData(['feedbacks', feedbackId], feedback)
-      queryClient.invalidateQueries({ queryKey: ['feedbacks'] })
+      // Only invalidate the list queries (key: ['feedbacks', params]) — the
+      // detail query (key: ['feedbacks', feedbackId]) already has the fresh
+      // mutation response via setQueryData above; invalidating it too would
+      // trigger a redundant refetch that races the update we just applied.
+      queryClient.invalidateQueries({
+        predicate: (query) => query.queryKey[0] === 'feedbacks' && query.queryKey[1] !== feedbackId,
+      })
     },
   })
 }
