@@ -1,4 +1,4 @@
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
@@ -41,7 +41,6 @@ export function FeedbackCreatePage() {
     control,
     register,
     handleSubmit,
-    watch,
     setError,
     formState: { errors },
   } = useForm<FeedbackCreateFormValues>({
@@ -54,8 +53,8 @@ export function FeedbackCreatePage() {
     },
   })
 
-  const issueMode = watch('issueMode')
-  const repoMode = watch('repoMode')
+  const issueMode = useWatch({ control, name: 'issueMode' })
+  const repoMode = useWatch({ control, name: 'repoMode' })
 
   if (meQuery.isPending) {
     return (
