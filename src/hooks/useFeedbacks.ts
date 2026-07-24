@@ -3,7 +3,12 @@ import { feedbackService } from '@/services/feedback.service'
 import { issueService } from '@/services/issue.service'
 import { repositoryService } from '@/services/repository.service'
 import type { ApiErrorBody } from '@/lib/axios'
-import type { Feedback, FeedbackListParams, FeedbackPriority } from '@/types/feedback'
+import type {
+  Feedback,
+  FeedbackListParams,
+  FeedbackPriority,
+  UpdateFeedbackPayload,
+} from '@/types/feedback'
 import type { Issue } from '@/types/issue'
 
 export function useFeedbacksQuery(params: FeedbackListParams) {
@@ -17,6 +22,21 @@ export function useIssuesQuery() {
   return useQuery<Issue[], ApiErrorBody>({
     queryKey: ['issues'],
     queryFn: issueService.list,
+  })
+}
+
+export function useFeedbackQuery(feedbackId: string) {
+  return useQuery<Feedback, ApiErrorBody>({
+    queryKey: ['feedbacks', feedbackId],
+    queryFn: () => feedbackService.getById(feedbackId),
+  })
+}
+
+export function useIssueQuery(issueId: string | undefined) {
+  return useQuery<Issue, ApiErrorBody>({
+    queryKey: ['issues', issueId],
+    queryFn: () => issueService.getById(issueId as string),
+    enabled: !!issueId,
   })
 }
 
@@ -90,6 +110,18 @@ export function useCreateFeedbackMutation() {
       queryClient.invalidateQueries({ queryKey: ['feedbacks'] })
       queryClient.invalidateQueries({ queryKey: ['issues'] })
       queryClient.invalidateQueries({ queryKey: ['repositories'] })
+    },
+  })
+}
+
+export function useUpdateFeedbackMutation(feedbackId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation<Feedback, ApiErrorBody, UpdateFeedbackPayload>({
+    mutationFn: (payload) => feedbackService.update(feedbackId, payload),
+    onSuccess: (feedback) => {
+      queryClient.setQueryData(['feedbacks', feedbackId], feedback)
+      queryClient.invalidateQueries({ queryKey: ['feedbacks'] })
     },
   })
 }

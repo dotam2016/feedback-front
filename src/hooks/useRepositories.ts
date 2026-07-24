@@ -9,3 +9,11 @@ export function useRepositoriesQuery() {
     queryFn: repositoryService.list,
   })
 }
+
+export function useRepositoryQuery(repositoryId: string | undefined) {
+  return useQuery<Repository, ApiErrorBody>({
+    queryKey: ['repositories', repositoryId],
+    queryFn: () => repositoryService.getById(repositoryId as string),
+    enabled: !!repositoryId,
+  })
+}
