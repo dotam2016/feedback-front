@@ -29,6 +29,10 @@ import {
 
 const PRIORITY_OPTIONS: FeedbackPriority[] = ['low', 'medium', 'high', 'urgent']
 
+function emptyToUndefined(value: string | undefined): string | undefined {
+  return value?.trim() ? value : undefined
+}
+
 export function FeedbackCreatePage() {
   const navigate = useNavigate()
   const meQuery = useMeQuery()
@@ -80,16 +84,16 @@ export function FeedbackCreatePage() {
         : {
             mode: 'new' as const,
             issueTitle: values.newIssueTitle!,
-            issueUrl: values.newIssueUrl,
-            issueIid: values.newIssueIid,
+            issueUrl: emptyToUndefined(values.newIssueUrl),
+            issueIid: emptyToUndefined(values.newIssueIid),
             repository:
               values.repoMode === 'existing'
                 ? { mode: 'existing' as const, repositoryId: values.repositoryId! }
                 : {
                     mode: 'new' as const,
                     name: values.newRepoName!,
-                    gitlabProjectUrl: values.newRepoUrl,
-                    description: values.newRepoDescription,
+                    gitlabProjectUrl: emptyToUndefined(values.newRepoUrl),
+                    description: emptyToUndefined(values.newRepoDescription),
                   },
           }
 
@@ -97,7 +101,7 @@ export function FeedbackCreatePage() {
       {
         issue,
         title: values.title,
-        description: values.description,
+        description: emptyToUndefined(values.description),
         priority: values.priority,
         assigneeIds: values.assigneeIds,
       },
