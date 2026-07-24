@@ -127,6 +127,43 @@ sau khi backend bị restart giữa chừng với `.env` đã có 2 origin — t
 
 ---
 
+## 5. [API gap] Không có cách nào để FE biết feedback đang được assign cho ai
+
+**Vấn đề:** `GET /feedbacks` và `GET /feedbacks/{id}` không trả về danh sách
+assignee của feedback (không có field `assignees`/`assigneeIds` trong
+response). Endpoint gán/gỡ developer chỉ có chiều ghi:
+
+- `POST /feedbacks/{id}/assignees` — gán 1 developer
+- `DELETE /feedbacks/{id}/assignees/{developerId}` — gỡ 1 developer
+
+Không tồn tại `GET /feedbacks/{id}/assignees` hay bất kỳ field nào khác để
+đọc lại danh sách đó.
+
+**Cách tái hiện (đã verify bằng curl):**
+
+```bash
+curl -s -b "$COOKIE_JAR" -X POST http://localhost:3000/feedbacks/<id>/assignees \
+  -H "Content-Type: application/json" -d '{"developerId":"<dev-id>"}'
+# => {"success":true}
+
+curl -s -b "$COOKIE_JAR" http://localhost:3000/feedbacks/<id>
+# => vẫn không có field assignee nào trong response, dù đã gán thành công ở trên
+```
+
+**Ảnh hưởng ở frontend:** Trang feedback detail (Phase 1,
+`docs/superpowers/specs/2026-07-24-feedback-detail-page-design.md`) phải bỏ
+hẳn UI quản lý assignee ra khỏi phạm vi — không có gì để hiển thị ngoài 1
+form gán mù (không biết trạng thái hiện tại đang gán cho ai). Việc gate
+quyền sửa `status` của Developer cũng phải dựa hoàn toàn vào backend trả
+`403` khi PATCH, vì FE không thể tự kiểm tra "developer này có đang được
+assign vào feedback này không" trước khi hiện form.
+
+**Đề xuất fix:** Thêm field `assigneeIds` (hoặc `assignees: User[]`) vào
+response của `GET /feedbacks`/`GET /feedbacks/{id}`, và/hoặc thêm
+`GET /feedbacks/{id}/assignees` trả về danh sách developer đang được assign.
+
+---
+
 ## Đã verify không có vấn đề (để tránh nghi ngờ nhầm)
 
 - CORS + cookie (`withCredentials`) hoạt động đúng, `Access-Control-Allow-Credentials: true`
