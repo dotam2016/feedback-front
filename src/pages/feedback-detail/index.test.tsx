@@ -6,9 +6,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/msw/server'
 import { api } from '@/lib/axios'
+import type { Feedback } from '@/types/feedback'
 import { FeedbackDetailPage } from './index'
 
-const FEEDBACK = {
+const FEEDBACK: Feedback = {
   id: 'feedback-1',
   issueId: 'issue-1',
   reviewerId: 'reviewer-1',
@@ -19,6 +20,7 @@ const FEEDBACK = {
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   closedAt: null,
+  assignees: [],
 }
 const ISSUE = {
   id: 'issue-1',
@@ -228,5 +230,35 @@ describe('FeedbackDetailPage', () => {
 
     expect(await screen.findByText('Bạn chưa được assign vào feedback này.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Lưu' })).toBeInTheDocument()
+  })
+
+  it('renders the assignee section with resolved names and a Reviewer-only edit control', async () => {
+    mockReferenceData({
+      ...FEEDBACK,
+      assignees: [{ feedbackId: 'feedback-1', developerId: 'dev-1', createdAt: '' }],
+    })
+    server.use(
+      http.get(`${api.defaults.baseURL}/users/lookup`, () =>
+        HttpResponse.json([{ id: 'dev-1', name: 'Dev One', role: 'developer', avatarUrl: null }]),
+      ),
+    )
+    renderPage()
+
+    expect(await screen.findByText('Dev One')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sửa người phụ trách' })).toBeInTheDocument()
+  })
+
+  it('hides the assignee edit control for a developer', async () => {
+    server.use(
+      http.get(`${api.defaults.baseURL}/auth/me`, () =>
+        HttpResponse.json({ type: 'session', sub: 'dev-1', role: 'developer', iat: 0, exp: 0 }),
+      ),
+    )
+    mockReferenceData({ ...FEEDBACK, assignees: [] })
+    renderPage()
+
+    await screen.findByText('Original title')
+    expect(screen.getByText('Chưa gán ai.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sửa người phụ trách' })).not.toBeInTheDocument()
   })
 })

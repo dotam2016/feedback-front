@@ -26,6 +26,7 @@ import { usePermissionSettingsQuery } from '@/hooks/useSettings'
 import { PRIORITY_BADGE_VARIANT, STATUS_BADGE_VARIANT } from '@/pages/feedbacks/columns'
 import type { FeedbackPriority, FeedbackStatus } from '@/types/feedback'
 import { feedbackEditFormSchema, type FeedbackEditFormValues } from './feedback-edit-form-schema'
+import { AssigneeSection } from './assignee-section'
 
 const STATUS_OPTIONS: FeedbackStatus[] = ['open', 'in_progress', 'resolved', 'closed']
 const PRIORITY_OPTIONS: FeedbackPriority[] = ['low', 'medium', 'high', 'urgent']
@@ -295,6 +296,12 @@ export function FeedbackDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      <AssigneeSection
+        feedbackId={feedbackId}
+        assignees={feedback.assignees}
+        canManage={role === 'reviewer'}
+      />
     </div>
   )
 }
