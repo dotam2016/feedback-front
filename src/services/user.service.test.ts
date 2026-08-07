@@ -25,3 +25,21 @@ describe('userService.list', () => {
     expect(users).toEqual([USER])
   })
 })
+
+describe('userService.lookup', () => {
+  it('joins ids into a comma-separated query param and returns the resolved users', async () => {
+    let capturedUrl: URL | undefined
+    const LOOKUP_RESULT = [{ id: 'dev-1', name: 'Dev One', role: 'developer', avatarUrl: null }]
+    server.use(
+      http.get(`${api.defaults.baseURL}/users/lookup`, ({ request }) => {
+        capturedUrl = new URL(request.url)
+        return HttpResponse.json(LOOKUP_RESULT)
+      }),
+    )
+
+    const result = await userService.lookup(['dev-1', 'dev-2'])
+
+    expect(capturedUrl?.searchParams.get('ids')).toBe('dev-1,dev-2')
+    expect(result).toEqual(LOOKUP_RESULT)
+  })
+})
