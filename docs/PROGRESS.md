@@ -1,17 +1,19 @@
 # Project Progress
 
-Last updated: 2026-07-24. Read this first when picking the project back up —
+Last updated: 2026-08-07. Read this first when picking the project back up —
 it says what's done, what's next, and the gotchas that aren't obvious from
 the code alone.
 
 ## Where things stand
 
-`master` is pushed to `origin` (`https://github.com/dotam2016/feedback-front.git`,
-first push — the remote was empty before). Working tree clean, no open
-branches. Current baseline: **12 test files / 41 tests passing**, `pnpm lint`
-0 errors / 3 pre-existing warnings (`TableData.tsx`, `badge.tsx`, `button.tsx`
-— all `react-hooks`/`react-refresh` warnings judged acceptable, not new),
-`pnpm build` clean.
+`master` is pushed to `origin` (`https://github.com/dotam2016/feedback-front.git`).
+Feedback assignee management (Phase 2a) was built on branch
+`worktree-feedback-assignee-management` in an isolated worktree via
+Subagent-Driven Development — merge it per `superpowers:finishing-a-development-branch`
+if not already done. Current baseline on that branch: **14 test files / 56
+tests passing**, `pnpm build` clean, `pnpm lint` 0 errors / 3 pre-existing
+warnings (`TableData.tsx`, `badge.tsx`, `button.tsx` — all
+`react-hooks`/`react-refresh` warnings judged acceptable, not new).
 
 ## Features shipped (in order)
 
@@ -43,6 +45,19 @@ index.
    — see gap below). **Explicitly out of scope for Phase 1:** comments,
    assignee management UI, attachments, real-time updates — these need their
    own spec/plan when picked up.
+6. **Feedback detail, assignee management (Phase 2a)**
+   (`2026-08-07-feedback-assignee-management*`) — a "Người phụ trách" section
+   on `/feedbacks/:feedbackId`, independent of Phase 1's edit toggle. Any
+   role that can view the feedback sees resolved assignee names (via the new
+   `GET /users/lookup`, item 8 below); Reviewer gets an edit control
+   (checkbox list matching the create page's pattern, Save/Cancel) that
+   diffs the selection against current assignees and fires sequenced
+   `POST`/`DELETE /feedbacks/:id/assignees` calls. Built via
+   `superpowers:subagent-driven-development` — implementer/reviewer subagent
+   pairs per task, all clean on first or with only Minor findings (logged in
+   that plan's now-deleted SDD workspace ledger, summarized in the plan's
+   git history). Manually verified end-to-end with Playwright against the
+   real local backend as both Reviewer and Developer.
 
 ## Backend gaps discovered (see `docs/backend-followups.md`)
 
@@ -80,12 +95,13 @@ source at `E:/github/project-feedback/backend`):
 
 Pick one and brainstorm a spec before coding (see `superpowers:brainstorming`):
 
-- **Feedback detail, Phase 2+:** comments (Markdown editor, permalink +
-  auto-scroll via `?commentId=`, paste-to-upload screenshots), assignee
-  management UI (blocked until the backend gap above is fixed — flag this to
-  whoever owns the backend), real-time updates via WebSocket. See
+- **Feedback detail, Phase 2b (comments):** Markdown editor, permalink +
+  auto-scroll via `?commentId=`, paste-to-upload screenshots. Backend side is
+  ready — `GET /feedbacks/{id}/comments` now embeds `attachments[]` (item 6,
+  and the BigInt crash that briefly blocked it, item 7, are both fixed).
+  Real-time updates via WebSocket are still fully unstarted. See
   `mr-feedback-webapp-plan-security-v3-final.md` in the repo root for the
-  full original product spec these all come from.
+  full original product spec these come from.
 - **Dashboard** (`src/pages/dashboard/index.tsx`) is still the placeholder
   greeting from the auth-foundation plan ("Xin chào, {name}" + role) — no
   real content yet.
