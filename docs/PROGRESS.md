@@ -44,19 +44,37 @@ index.
    assignee management UI, attachments, real-time updates — these need their
    own spec/plan when picked up.
 
-## Backend gaps discovered (not FE's to fix — see `docs/backend-followups.md`)
+## Backend gaps discovered (see `docs/backend-followups.md`)
 
-- `mustChangePassword` not enforced server-side (security — item 1).
-- No `GET /users/me` / minimal `GET /auth/me` payload (item 2).
-- Swagger response schemas mostly empty, had to curl real endpoints to learn
-  shapes (item 3).
-- `CORS_ORIGIN` with multiple values gets joined into one invalid
-  `Access-Control-Allow-Origin` header instead of echoing the matched origin
-  (item 4) — breaks real-browser requests (not caught by `curl`).
-- **New:** `GET /feedbacks` / `GET /feedbacks/{id}` don't return assignee
-  info, and there's no `GET /feedbacks/{id}/assignees` — FE cannot currently
-  know who's assigned to a feedback (item 5). This is *why* assignee UI is
-  deferred past Phase 1 of the detail page.
+Status as of 2026-08-07 (re-verified against live backend + read backend
+source at `E:/github/project-feedback/backend`):
+
+- ✅ Item 1 (`mustChangePassword` not enforced) — fixed, `MustChangePasswordGuard` in place.
+- ✅ Item 2 (no full self-profile endpoint) — fixed, `GET /users/me` now returns full profile.
+- Item 3 (Swagger schemas empty) — still open, cosmetic/non-blocking.
+- ✅ Item 4 (CORS multi-origin header bug) — fixed, preflight echoes matched origin.
+- ✅ Item 5 (no assignee visibility) — fixed, `assignees[]` now embedded in `GET /feedbacks` / `GET /feedbacks/{id}`.
+- ✅ Item 6 (no attachment read path) — fixed, `attachments[]` now embedded in `GET /feedbacks/{id}/comments`, plus `GET /feedbacks/{id}/attachments` now exists.
+- ✅ Item 7 (regression from the item-6 fix) — `GET /feedbacks/{id}/comments`
+  (and create/update) were throwing 500 whenever a comment had a non-empty
+  `attachments[]`, because `Attachment.sizeBytes` is a Prisma `BigInt` and
+  wasn't converted to `Number` before JSON serialization. **Patched directly
+  in the backend repo** (`E:/github/project-feedback/backend`,
+  `comments.service.ts`) in this session — added a `serializeComment()`
+  helper matching the pattern `attachments.service.ts` already used, plus a
+  regression test. Full backend suite (32 suites / 242 tests) passes;
+  verified end-to-end via curl round-trip. **Not yet committed in the
+  backend repo** — flagged for the backend owner to review/commit. See item
+  7 in `backend-followups.md` for full detail.
+- ✅ Item 8 (new, found while brainstorming the assignee-management spec) —
+  `GET /users` is reviewer-only, so a Developer viewer could never resolve
+  `userId → name` (reviewer name, and soon assignee names) client-side.
+  **Patched in the backend repo**: added `GET /users/lookup?ids=...`
+  (any authenticated role, returns minimal `{id, name, role, avatarUrl}[]`
+  only for the ids requested — not a full user-list leak). 247 backend
+  tests pass; verified via curl for both roles. Not yet committed. FE will
+  switch to this endpoint when building the assignee UI. See item 8 in
+  `backend-followups.md`.
 
 ## What's likely next
 

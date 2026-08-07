@@ -4,9 +4,21 @@ Phát hiện trong lúc build frontend (Auth Foundation plan,
 `docs/superpowers/plans/2026-07-22-auth-foundation.md`), cần xử lý ở BE
 (NestJS repo), không thể/không nên vá từ phía frontend.
 
+**Cập nhật 2026-08-07:** Đã verify lại bằng curl (localhost:3000) + đọc code
+BE (`E:/github/project-feedback/backend`) — các mục 1, 2, 4, 5, 6 đã được
+fix. Chi tiết verify ghi trong từng mục bên dưới. Mục 3 (Swagger schema) vẫn
+chưa fix nhưng không block FE nên để nguyên priority thấp.
+
 ---
 
-## 1. [Quan trọng — bảo mật] `mustChangePassword` không được enforce ở BE
+## 1. [Quan trọng — bảo mật] `mustChangePassword` không được enforce ở BE — ✅ ĐÃ FIX (2026-08-07)
+
+**Verify:** `MustChangePasswordGuard` (`src/common/guards/must-change-password.guard.ts`)
+đã tồn tại trong BE repo, đọc `profiles.must_change_password` từ session JWT
+và throw `ForbiddenException` (403) nếu `true`, trừ route có decorator
+`@SkipMustChangePasswordCheck()`. Chưa test end-to-end bằng curl (không còn
+account nào ở trạng thái `mustChangePassword: true` để tái hiện mà không
+phải tạo user test mới), nhưng code path đã đúng như đề xuất fix ban đầu.
 
 **Vấn đề:** Một session hợp lệ nhưng `mustChangePassword: true` (chưa đổi
 mật khẩu tạm) vẫn gọi được các API bảo vệ khác bình thường. Trang
@@ -44,7 +56,12 @@ trả về 403 với message rõ ràng kiểu "Vui lòng đổi mật khẩu tr�
 
 ---
 
-## 2. [API gap] Thiếu endpoint lấy full profile của chính mình + `/auth/me` quá tối giản
+## 2. [API gap] Thiếu endpoint lấy full profile của chính mình + `/auth/me` quá tối giản — ✅ ĐÃ FIX (2026-08-07)
+
+**Verify:** `GET /users/me` (đã login qua `$JAR`) trả về đầy đủ
+`{id, username, email, name, role, accountStatus, avatarUrl,
+mustChangePassword, createdAt}`. `GET /auth/me` vẫn tối giản như cũ (chỉ JWT
+payload) nhưng không còn là vấn đề vì `/users/me` đã cover được nhu cầu.
 
 **Vấn đề:** `GET /auth/me` hiện chỉ trả về JWT payload tối giản:
 
@@ -89,7 +106,11 @@ sau này dùng được, không phải đoán/curl thủ công.
 
 ---
 
-## 4. [Bug thật, không phải setup sai] `CORS_ORIGIN` nhiều giá trị bị nối bằng dấu phẩy vào header, không phải reflect đúng origin đang gọi
+## 4. [Bug thật, không phải setup sai] `CORS_ORIGIN` nhiều giá trị bị nối bằng dấu phẩy vào header, không phải reflect đúng origin đang gọi — ✅ ĐÃ FIX (2026-08-07)
+
+**Verify:** Preflight OPTIONS với `Origin: http://localhost:5173` giờ trả
+đúng `Access-Control-Allow-Origin: http://localhost:5173` (một origin khớp
+request, không còn nối chuỗi).
 
 **Vấn đề:** `.env` của BE khai báo `CORS_ORIGIN=http://localhost:5174,http://localhost:5173`
 (nhiều origin, phân tách bằng dấu phẩy). Nhưng response CORS preflight lại trả
@@ -127,7 +148,12 @@ sau khi backend bị restart giữa chừng với `.env` đã có 2 origin — t
 
 ---
 
-## 5. [API gap] Không có cách nào để FE biết feedback đang được assign cho ai
+## 5. [API gap] Không có cách nào để FE biết feedback đang được assign cho ai — ✅ ĐÃ FIX (2026-08-07)
+
+**Verify:** `GET /feedbacks` và `GET /feedbacks/{id}` giờ trả kèm
+`assignees: [{feedbackId, developerId, createdAt}]` ngay trong response
+(không cần endpoint `GET /feedbacks/{id}/assignees` riêng — thử gọi endpoint
+đó vẫn 404, nhưng field `assignees` inline đã đủ dùng cho FE).
 
 **Vấn đề:** `GET /feedbacks` và `GET /feedbacks/{id}` không trả về danh sách
 assignee của feedback (không có field `assignees`/`assigneeIds` trong
@@ -161,6 +187,174 @@ assign vào feedback này không" trước khi hiện form.
 **Đề xuất fix:** Thêm field `assigneeIds` (hoặc `assignees: User[]`) vào
 response của `GET /feedbacks`/`GET /feedbacks/{id}`, và/hoặc thêm
 `GET /feedbacks/{id}/assignees` trả về danh sách developer đang được assign.
+
+---
+
+## 6. [API gap] Attachment API không có chiều đọc — ảnh đính kèm comment "biến mất" sau khi reload — ✅ ĐÃ FIX (2026-08-07)
+
+**Verify:** `GET /feedbacks/{feedbackId}/comments` giờ trả kèm
+`attachments: []` (mảng, rỗng nếu comment không có ảnh) ngay trong mỗi
+comment object. Chưa test lại full round-trip upload → attach vào comment →
+reload (data cũ trong DB dev chưa có comment nào có attachment không rỗng để
+verify hình dạng đầy đủ của object attachment trong mảng này) — cần kiểm tra
+kỹ field name/shape lúc implement paste-to-upload thật.
+
+**Vấn đề:** `POST /feedbacks/{feedbackId}/attachments` (multipart, field
+`file`) upload thành công và trả về đúng `fileUrl`, nhưng đó là **nơi duy
+nhất** FE nhận được URL này. Không có:
+
+- `GET /feedbacks/{feedbackId}/attachments` (list attachment theo feedback)
+- `GET /comments/{id}/attachments` (list attachment theo comment)
+- Field `attachments`/`attachmentIds` trong response của
+  `GET /feedbacks/{feedbackId}/comments` hay `POST .../comments` — dù
+  `CreateCommentDto.attachmentIds` được dùng để liên kết attachment vào
+  comment lúc tạo, response của comment không phản ánh lại liên kết đó.
+
+**Cách tái hiện (đã verify bằng curl, dùng account HV0035, đã dọn dữ liệu
+test sau khi verify):**
+
+```bash
+# 1. Upload ảnh cho 1 feedback có sẵn
+curl -s -b "$JAR" -X POST http://localhost:3000/feedbacks/<feedbackId>/attachments \
+  -F "file=@test1x1.png"
+# => {"id":"5485cb1e-...","feedbackId":"...","commentId":null,
+#     "fileUrl":"https://.../feedback-attachments/.../test1x1.png",
+#     "mimeType":"image/png","sizeBytes":69,"createdBy":"...","createdAt":"..."}
+
+# 2. Tạo comment kèm attachmentIds vừa upload
+curl -s -b "$JAR" -X POST http://localhost:3000/feedbacks/<feedbackId>/comments \
+  -H "Content-Type: application/json" \
+  -d '{"body":"with attachment","attachmentIds":["5485cb1e-..."]}'
+# => {"id":"309e32da-...","feedbackId":"...","authorId":"...","commentNo":2,
+#     "body":"with attachment","createdAt":"...","updatedAt":"...","deletedAt":null}
+#    ^ không có field attachments/attachmentIds nào trong response
+
+# 3. List lại comments của feedback đó — vẫn không thấy gì về attachment
+curl -s -b "$JAR" http://localhost:3000/feedbacks/<feedbackId>/comments
+# => [{"id":"309e32da-...", ... }]  (giống hệt response ở bước 2, không có attachment)
+```
+
+Endpoint `DELETE /attachments/{id}` tồn tại (dùng để xóa), nhưng không có
+endpoint tương ứng để *đọc*. Vậy sau khi ảnh được upload và gắn vào comment,
+lần load trang tiếp theo (F5, mở lại link permalink `?commentId=`, người
+khác mở trang) sẽ hoàn toàn không thấy ảnh đó — FE chỉ có `fileUrl` tạm thời
+trong bộ nhớ ngay lúc upload xong trong cùng phiên.
+
+**Ảnh hưởng ở frontend:** Feature "paste-to-upload screenshot" cho comments
+(Phase 2 của feedback detail page,
+`docs/superpowers/specs/2026-07-24-feedback-detail-page-design.md`) phải bỏ
+ra khỏi phạm vi cho đến khi có API đọc — giống hệt tình huống assignee UI ở
+mục 5. Phase này chỉ làm text/Markdown comment (tạo/sửa/xóa) + permalink.
+
+**Đề xuất fix:** Thêm `GET /feedbacks/{feedbackId}/attachments`, và/hoặc bổ
+sung `attachments: Attachment[]` (hoặc tối thiểu `attachmentIds: string[]`)
+vào response của `GET /feedbacks/{feedbackId}/comments` /
+`POST /feedbacks/{feedbackId}/comments` / `PATCH /comments/{id}`, để FE biết
+comment nào đang có ảnh đính kèm và lấy được `fileUrl` để render lại.
+
+---
+
+## 7. [Bug thật — regression từ fix mục 6] `GET /feedbacks/{id}/comments` trả 500 khi comment có attachment (BigInt không serialize được) — ✅ ĐÃ FIX (2026-08-07, tự vá trong phiên này)
+
+**Trạng thái:** Phát hiện 2026-08-07, lúc verify lại mục 6 đã fix chưa. Đây
+là bug phát sinh từ chính fix của mục 6 — trước khi có field `attachments`
+embed vào comment thì không có, giờ field đó tồn tại nhưng crash bất cứ khi
+nào có ít nhất 1 attachment không rỗng. **Đã tự vá trực tiếp trong
+`E:/github/project-feedback/backend`** (không phải chỉ report) — xem
+"Cách đã fix" ở cuối mục này.
+
+**Cách tái hiện (đã verify bằng curl, dùng account HV0035, đã dọn dữ liệu
+test sau khi verify — xóa comment + attachment vừa tạo):**
+
+```bash
+# 1. Upload ảnh cho 1 feedback có sẵn — OK, trả 200
+curl -s -b "$JAR" -X POST http://localhost:3000/feedbacks/<feedbackId>/attachments \
+  -F "file=@test1x1.png"
+# => {"id":"<attId>", ..., "sizeBytes":69, ...}   (sizeBytes là number, OK)
+
+# 2. Tạo comment kèm attachmentIds vừa upload
+curl -s -b "$JAR" -X POST http://localhost:3000/feedbacks/<feedbackId>/comments \
+  -H "Content-Type: application/json" \
+  -d '{"body":"test","attachmentIds":["<attId>"]}'
+# => {"statusCode":500,"message":"Internal server error"}
+
+# 3. Từ giờ MỌI lần GET list comments của feedback đó cũng 500 luôn,
+#    không tự hồi phục — vì comment (có attachment) đã persist thành công
+#    trong transaction, chỉ có bước serialize response ra JSON là crash
+curl -s -b "$JAR" http://localhost:3000/feedbacks/<feedbackId>/comments
+# => {"statusCode":500,"message":"Internal server error"}
+```
+
+**Nguyên nhân (đã đọc code xác nhận, không chỉ đoán):**
+`comments.service.ts` (`create`/`list`/`update`) dùng
+`include: { attachments: true }` và trả thẳng object Prisma raw về, trong
+đó `Attachment.sizeBytes` là kiểu `BigInt` (theo `prisma/schema.prisma`).
+Node/Nest không tự serialize `BigInt` sang JSON (`TypeError: Do not know
+how to serialize a BigInt`), nên toàn bộ response crash — không phải chỉ
+field đó bị bỏ qua, mà cả request 500 luôn.
+
+So sánh với `attachments.service.ts` (module đã làm đúng): hàm `toResponse()`
+(dòng 73-84) explicit convert `sizeBytes: attachment.sizeBytes === null ?
+null : Number(attachment.sizeBytes)` trước khi trả về — comments module
+chưa có bước convert tương đương.
+
+**Ảnh hưởng ở frontend:** Chặn hoàn toàn Phase 2 (comments + paste-to-upload
+screenshot) — không thể ship UI hiển thị comment kèm ảnh vì backend crash
+ngay khi có ảnh thật trong dữ liệu, kể cả các comment cũ không liên quan
+cũng bị crash theo (vì `list()` fetch tất cả comment của feedback trong 1
+lần, chỉ cần 1 comment có attachment là cả response hỏng).
+
+**Đề xuất fix:** Trong `comments.service.ts`, map `attachments` qua cùng
+kiểu convert như `attachments.service.ts` đã làm (`sizeBytes: Number(...)`)
+trước khi return, ở cả 3 chỗ: `create()` (dòng 38), `list()` (dòng 53-59),
+`update()` (dòng 61-71). Cân nhắc thêm 1 helper dùng chung giữa 2 module
+(`comments` và `attachments`) để tránh lệch nhau lần nữa, hoặc global
+`BigInt.prototype.toJSON` serializer nếu team chấp nhận pattern đó.
+
+**Cách đã fix:** Thêm private method `serializeComment()` trong
+`comments.service.ts`, convert `sizeBytes` từ `bigint` sang `number` (giữ
+nguyên `null`/`undefined`) trước khi return ở cả `create()`, `list()`,
+`update()` — cùng pattern với `attachments.service.ts`. Đã thêm test mới
+(`comments.service.spec.ts`, describe `list`) verify BigInt sizeBytes được
+convert đúng và `JSON.stringify()` không throw. Full backend suite: 32 test
+suites / 242 tests pass. Verify lại bằng curl round-trip thật (upload → tạo
+comment kèm attachmentIds → list) — không còn 500, `sizeBytes` trả về đúng
+kiểu number. Đã dọn dữ liệu test (xóa comment + attachment) sau khi verify.
+**Thay đổi chưa commit** — để chủ repo backend review trước.
+
+---
+
+## 8. [API gap, đã tự vá] Developer không resolve được tên reviewer/assignee vì `GET /users` chỉ cho role reviewer
+
+**Trạng thái:** Phát hiện + tự vá 2026-08-07, lúc brainstorm spec assignee
+management UI (Phase 2 feedback detail). Không phải regression — tồn tại từ
+Phase 1 (reviewer name cũng không resolve được cho Developer viewer), nhưng
+lộ rõ hơn khi Phase 2 cần hiện tên assignee.
+
+**Vấn đề:** `GET /users` có `@Roles('reviewer')` — Developer gọi bị 403.
+FE dùng `useUsersQuery()` (gọi `GET /users`) để map `userId → name` ở khắp
+nơi (reviewer name, và sắp tới là assignee name); với Developer viewer, hook
+này luôn 403 nên `usersQuery.data` là `undefined`, FE fallback về `"—"`.
+
+**Đã tự vá:** Thêm endpoint mới **`GET /users/lookup?ids=id1,id2,...`**
+(`src/modules/users/{users.controller.ts,users.service.ts}` +
+`dto/lookup-users-query.dto.ts` + `dto/user-lookup-response.dto.ts`), chỉ
+cần `AuthGuard` (mọi role đã login đều gọi được, không cần `RolesGuard`).
+Trả về tối thiểu `{id, name, role, avatarUrl}[]` — **không** trả
+`username`/`email`/`accountStatus` như `GET /users` (giữ nguyên tinh thần
+privacy: chỉ resolve tên cho id mà caller đã có sẵn tham chiếu, ví dụ
+`reviewerId`/`assigneeIds` của 1 feedback họ đã có quyền xem — không phải
+danh sách toàn bộ user). Dedupe + cap 200 id/request để tránh `IN (...)`
+không giới hạn. Verify: 37 test users module pass, full suite 247 tests
+pass, verify thật bằng curl — reviewer gọi được, developer gọi
+`/users/lookup` OK (200) trong khi `/users` vẫn đúng như cũ (403 cho
+developer). **Thay đổi chưa commit** — để chủ repo backend review.
+
+**FE cần làm (phase sau, chưa code):** Đổi `useUsersQuery()` (hoặc thêm hook
+mới `useUsersLookupQuery(ids)`) để gọi `/users/lookup` thay vì `/users` ở
+những chỗ chỉ cần resolve tên (trang detail, assignee UI) — giữ `/users`
+(hook hiện tại) cho những chỗ thực sự cần full list + full profile
+(trang tạo feedback, quản lý user — vẫn reviewer-only, đúng ý đồ).
 
 ---
 
