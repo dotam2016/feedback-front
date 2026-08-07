@@ -76,23 +76,29 @@ source at `E:/github/project-feedback/backend`):
 - ✅ Item 7 (regression from the item-6 fix) — `GET /feedbacks/{id}/comments`
   (and create/update) were throwing 500 whenever a comment had a non-empty
   `attachments[]`, because `Attachment.sizeBytes` is a Prisma `BigInt` and
-  wasn't converted to `Number` before JSON serialization. **Patched directly
-  in the backend repo** (`E:/github/project-feedback/backend`,
-  `comments.service.ts`) in this session — added a `serializeComment()`
-  helper matching the pattern `attachments.service.ts` already used, plus a
-  regression test. Full backend suite (32 suites / 242 tests) passes;
-  verified end-to-end via curl round-trip. **Not yet committed in the
-  backend repo** — flagged for the backend owner to review/commit. See item
-  7 in `backend-followups.md` for full detail.
-- ✅ Item 8 (new, found while brainstorming the assignee-management spec) —
+  wasn't converted to `Number` before JSON serialization. Fixed in the
+  backend repo (`comments.service.ts`, `serializeComment()` helper matching
+  the pattern `attachments.service.ts` already used) and committed
+  (`9a75f4d`). See item 7 in `backend-followups.md` for full detail.
+- ✅ Item 8 (found while brainstorming the assignee-management spec) —
   `GET /users` is reviewer-only, so a Developer viewer could never resolve
-  `userId → name` (reviewer name, and soon assignee names) client-side.
-  **Patched in the backend repo**: added `GET /users/lookup?ids=...`
-  (any authenticated role, returns minimal `{id, name, role, avatarUrl}[]`
-  only for the ids requested — not a full user-list leak). 247 backend
-  tests pass; verified via curl for both roles. Not yet committed. FE will
-  switch to this endpoint when building the assignee UI. See item 8 in
-  `backend-followups.md`.
+  `userId → name` (reviewer name, and assignee names) client-side. Fixed by
+  adding `GET /users/lookup?ids=...` (any authenticated role, returns
+  minimal `{id, name, role, avatarUrl}[]` for only the requested ids — not
+  a full user-list leak), committed (`4e9f244`). FE's `AssigneeSection`
+  uses it via `useUsersLookupQuery`. See item 8 in `backend-followups.md`.
+- ✅ Item 9 (found during the assignee-management final code review) —
+  `PATCH /feedbacks/:id` didn't return `assignees` while `GET` did,
+  inconsistent response shape across the same resource. This directly
+  caused the Critical finding from that review (editing the main form blew
+  away the cached assignees, crashing the new section — see "Features
+  shipped" above). FE defends against it either way (merges cache instead
+  of replacing, falls back to `[]`), and the backend side is now fixed too:
+  added `include: { assignees: true }` to the `update()` call, committed
+  (`301a7e2`). See item 9 in `backend-followups.md`.
+
+All backend follow-ups from this project are now fixed and committed except
+item 3 (Swagger schema detail — cosmetic, non-blocking, still open).
 
 ## What's likely next
 

@@ -320,7 +320,7 @@ convert đúng và `JSON.stringify()` không throw. Full backend suite: 32 test
 suites / 242 tests pass. Verify lại bằng curl round-trip thật (upload → tạo
 comment kèm attachmentIds → list) — không còn 500, `sizeBytes` trả về đúng
 kiểu number. Đã dọn dữ liệu test (xóa comment + attachment) sau khi verify.
-**Thay đổi chưa commit** — để chủ repo backend review trước.
+Đã commit ở backend repo (`9a75f4d`).
 
 ---
 
@@ -348,17 +348,22 @@ danh sách toàn bộ user). Dedupe + cap 200 id/request để tránh `IN (...)`
 không giới hạn. Verify: 37 test users module pass, full suite 247 tests
 pass, verify thật bằng curl — reviewer gọi được, developer gọi
 `/users/lookup` OK (200) trong khi `/users` vẫn đúng như cũ (403 cho
-developer). **Thay đổi chưa commit** — để chủ repo backend review.
+developer). Đã commit ở backend repo (`4e9f244`).
 
-**FE cần làm (phase sau, chưa code):** Đổi `useUsersQuery()` (hoặc thêm hook
-mới `useUsersLookupQuery(ids)`) để gọi `/users/lookup` thay vì `/users` ở
-những chỗ chỉ cần resolve tên (trang detail, assignee UI) — giữ `/users`
-(hook hiện tại) cho những chỗ thực sự cần full list + full profile
-(trang tạo feedback, quản lý user — vẫn reviewer-only, đúng ý đồ).
+**FE đã làm:** `useUsersLookupQuery(ids)` (`src/hooks/useUsers.ts`) gọi
+`/users/lookup`, dùng trong `AssigneeSection` (Phase 2a, đã ship) để resolve
+tên assignee cho mọi role. `useUsersQuery()` (gọi `/users`) vẫn giữ nguyên
+cho những chỗ thực sự cần full list + full profile (trang tạo feedback,
+quản lý user — vẫn reviewer-only, đúng ý đồ) — riêng
+`src/pages/feedback-detail/index.tsx` vẫn đang dùng `useUsersQuery()` để
+resolve tên reviewer (hành vi kế thừa từ Phase 1, chưa đổi sang
+`useUsersLookupQuery`) — có thể dọn lại ở lần sau nếu muốn khép kín hoàn
+toàn, không urgent vì không gây lỗi, chỉ khiến Developer vẫn thấy "—" ở tên
+reviewer thay vì tên thật.
 
 ---
 
-## 9. [API gap nhỏ] `PATCH /feedbacks/{id}` không trả `assignees` trong response, trong khi `GET` có
+## 9. [API gap nhỏ] `PATCH /feedbacks/{id}` không trả `assignees` trong response, trong khi `GET` có — ✅ ĐÃ FIX (2026-08-07)
 
 **Phát hiện:** 2026-08-07, lúc final code review nhánh assignee-management
 (Phase 2a). `feedbacks.service.ts` (hàm `update()`) gọi
@@ -392,6 +397,15 @@ test hồi quy mock response PATCH đúng shape backend thật (không có
 làm để tránh lớp bảo vệ tương tự phải lặp lại ở chỗ khác dùng chung
 resource `Feedback` sau này (ví dụ Phase 2b comments/attachments nếu có
 thêm field tương tự).
+
+**Đã fix ở BE:** thêm `include: { assignees: true }` vào
+`prisma.feedback.update(...)` trong `feedbacks.service.ts` (hàm `update()`),
+đổi return type sang `FeedbackWithAssignees`. Cập nhật 2 test hiện có trong
+`feedbacks.service.spec.ts` để assert đúng `include` mới + thêm assertion
+`result.assignees` cho test "allows a reviewer to update any field". Full
+backend suite (32 suites / 247 tests) pass, `tsc --noEmit` sạch. Verify thật
+bằng curl: `PATCH /feedbacks/{id}` giờ trả kèm `assignees` khớp `GET`. Đã
+commit ở backend repo (`301a7e2`).
 
 ---
 
