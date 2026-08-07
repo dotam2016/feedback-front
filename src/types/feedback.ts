@@ -1,6 +1,12 @@
 export type FeedbackStatus = 'open' | 'in_progress' | 'resolved' | 'closed'
 export type FeedbackPriority = 'low' | 'medium' | 'high' | 'urgent'
 
+export interface FeedbackAssignee {
+  feedbackId: string
+  developerId: string
+  createdAt: string
+}
+
 export interface Feedback {
   id: string
   issueId: string
@@ -12,6 +18,7 @@ export interface Feedback {
   createdAt: string
   updatedAt: string
   closedAt: string | null
+  assignees: FeedbackAssignee[]
 }
 
 export interface FeedbackListParams {

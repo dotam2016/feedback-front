@@ -11,3 +11,10 @@ export interface User {
   mustChangePassword: boolean
   createdAt: string
 }
+
+export interface UserLookup {
+  id: string
+  name: string
+  role: UserRole
+  avatarUrl: string | null
+}
