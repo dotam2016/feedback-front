@@ -3,10 +3,11 @@ import { userService } from '@/services/user.service'
 import type { ApiErrorBody } from '@/lib/axios'
 import type { User, UserLookup } from '@/types/user'
 
-export function useUsersQuery() {
+export function useUsersQuery(options?: { enabled?: boolean }) {
   return useQuery<User[], ApiErrorBody>({
     queryKey: ['users'],
     queryFn: userService.list,
+    enabled: options?.enabled,
   })
 }
 

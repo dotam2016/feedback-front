@@ -10,7 +10,7 @@ import type { FeedbackAssignee } from '@/types/feedback'
 
 interface AssigneeSectionProps {
   feedbackId: string
-  assignees: FeedbackAssignee[]
+  assignees: FeedbackAssignee[] | undefined
   canManage: boolean
 }
 
@@ -19,9 +19,9 @@ export function AssigneeSection({ feedbackId, assignees, canManage }: AssigneeSe
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [saveError, setSaveError] = useState<string | undefined>(undefined)
 
-  const assigneeIds = assignees.map((assignee) => assignee.developerId)
+  const assigneeIds = (assignees ?? []).map((assignee) => assignee.developerId)
   const lookupQuery = useUsersLookupQuery(assigneeIds)
-  const usersQuery = useUsersQuery()
+  const usersQuery = useUsersQuery({ enabled: canManage })
   const updateAssigneesMutation = useUpdateFeedbackAssigneesMutation(feedbackId)
 
   const developers = (usersQuery.data ?? []).filter(

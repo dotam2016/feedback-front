@@ -248,6 +248,52 @@ describe('FeedbackDetailPage', () => {
     expect(screen.getByRole('button', { name: 'Sửa người phụ trách' })).toBeInTheDocument()
   })
 
+  it('does not crash and keeps the assignee section after saving when the PATCH response omits assignees (real backend shape)', async () => {
+    mockReferenceData()
+    server.use(
+      http.patch(`${api.defaults.baseURL}/feedbacks/feedback-1`, async ({ request }) => {
+        const body = (await request.json()) as {
+          title: string
+          description: string
+          status: string
+          priority: string
+        }
+        // Deliberately built as an explicit object with NO `assignees` key —
+        // this mirrors the real backend, whose PATCH /feedbacks/:id handler
+        // does not `include: { assignees: true }` on the Prisma update,
+        // unlike GET. Spreading FEEDBACK here (as the other PATCH tests in
+        // this file do) would leak `assignees` back in and hide the bug.
+        return HttpResponse.json({
+          id: FEEDBACK.id,
+          issueId: FEEDBACK.issueId,
+          reviewerId: FEEDBACK.reviewerId,
+          title: body.title,
+          description: body.description,
+          status: body.status,
+          priority: body.priority,
+          createdAt: FEEDBACK.createdAt,
+          updatedAt: '2026-01-02T00:00:00.000Z',
+          closedAt: FEEDBACK.closedAt,
+        })
+      }),
+    )
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Original title')
+    expect(await screen.findByText('Chưa gán ai.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Chỉnh sửa' }))
+    const titleInput = screen.getByLabelText('Tiêu đề')
+    await user.clear(titleInput)
+    await user.type(titleInput, 'Updated title')
+    await user.click(screen.getByRole('button', { name: 'Lưu' }))
+
+    expect(await screen.findByText('Updated title')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Lưu' })).not.toBeInTheDocument()
+    expect(screen.getByText('Người phụ trách')).toBeInTheDocument()
+    expect(screen.getByText('Chưa gán ai.')).toBeInTheDocument()
+  })
+
   it('hides the assignee edit control for a developer', async () => {
     server.use(
       http.get(`${api.defaults.baseURL}/auth/me`, () =>

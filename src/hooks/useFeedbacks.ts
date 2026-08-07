@@ -120,7 +120,12 @@ export function useUpdateFeedbackMutation(feedbackId: string) {
   return useMutation<Feedback, ApiErrorBody, UpdateFeedbackPayload>({
     mutationFn: (payload) => feedbackService.update(feedbackId, payload),
     onSuccess: (feedback) => {
-      queryClient.setQueryData(['feedbacks', feedbackId], feedback)
+      // Merge rather than replace: the PATCH response does not include the
+      // `assignees` field (unlike GET), so replacing the cache wholesale
+      // would wipe it out and crash consumers that read feedback.assignees.
+      queryClient.setQueryData<Feedback>(['feedbacks', feedbackId], (old) =>
+        old ? { ...old, ...feedback } : feedback,
+      )
       // Only invalidate the list queries (key: ['feedbacks', params]) — the
       // detail query (key: ['feedbacks', feedbackId]) already has the fresh
       // mutation response via setQueryData above; invalidating it too would
@@ -154,6 +159,12 @@ export function useUpdateFeedbackAssigneesMutation(feedbackId: string) {
       // true server state, even after a partial failure (some calls landed,
       // one didn't) — the caller's diff-on-retry logic depends on this.
       queryClient.invalidateQueries({ queryKey: ['feedbacks', feedbackId] })
+      // Also invalidate list queries (key: ['feedbacks', params]) so the
+      // feedback list view reflects updated assignees, matching the pattern
+      // used by useUpdateFeedbackMutation above.
+      queryClient.invalidateQueries({
+        predicate: (query) => query.queryKey[0] === 'feedbacks' && query.queryKey[1] !== feedbackId,
+      })
     },
   })
 }
