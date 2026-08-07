@@ -358,6 +358,43 @@ những chỗ chỉ cần resolve tên (trang detail, assignee UI) — giữ `/u
 
 ---
 
+## 9. [API gap nhỏ] `PATCH /feedbacks/{id}` không trả `assignees` trong response, trong khi `GET` có
+
+**Phát hiện:** 2026-08-07, lúc final code review nhánh assignee-management
+(Phase 2a). `feedbacks.service.ts` (hàm `update()`) gọi
+`prisma.feedback.update({ where, data })` **không có `include: {
+assignees: true }`**, khác với `findOne()`/`list()` (đều có include đó).
+Kết quả: response của `PATCH /feedbacks/{id}` thiếu field `assignees` mà
+`GET /feedbacks`/`GET /feedbacks/{id}` luôn có — response shape không nhất
+quán giữa các endpoint cùng resource.
+
+**Ảnh hưởng đã xảy ra ở FE (đã tự vá ở FE, xem dưới):** FE cache response
+PATCH vào React Query dùng chung key với cache GET. Version đầu của
+`useUpdateFeedbackMutation` ghi đè toàn bộ cache bằng response PATCH
+(thiếu `assignees`) thay vì merge — khiến `AssigneeSection` (component mới
+của Phase 2a) crash trắng màn hình ngay sau khi Reviewer/Developer sửa
+title/description/status/priority qua form "Chỉnh sửa" chính rồi bấm Lưu
+(không có ErrorBoundary trong app nên lỗi này unmount cả React root). Phát
+hiện bởi final whole-branch code review, không phải qua test/manual verify
+thông thường — cả 2 lớp đó đều vô tình "che" được bug vì mock/test data
+tình cờ luôn có `assignees`.
+
+**Đã tự vá ở FE (không phải sửa BE):** `useUpdateFeedbackMutation` giờ
+merge cache (`{ ...old, ...feedback }`) thay vì replace, và
+`AssigneeSection` có fallback `(assignees ?? [])` phòng thủ thêm. Đã thêm
+test hồi quy mock response PATCH đúng shape backend thật (không có
+`assignees`). Xem `docs/superpowers/plans/2026-08-07-feedback-assignee-management.md`.
+
+**Đề xuất fix ở BE (không bắt buộc, chỉ để nhất quán):** thêm
+`include: { assignees: true }` vào `prisma.feedback.update(...)` trong
+`feedbacks.service.ts` (hàm `update()`), để `PATCH` trả cùng shape với
+`GET`. FE đã tự phòng thủ nên **không block** gì nếu chưa fix, nhưng nên
+làm để tránh lớp bảo vệ tương tự phải lặp lại ở chỗ khác dùng chung
+resource `Feedback` sau này (ví dụ Phase 2b comments/attachments nếu có
+thêm field tương tự).
+
+---
+
 ## Đã verify không có vấn đề (để tránh nghi ngờ nhầm)
 
 - CORS + cookie (`withCredentials`) hoạt động đúng, `Access-Control-Allow-Credentials: true`

@@ -54,9 +54,12 @@ index.
    diffs the selection against current assignees and fires sequenced
    `POST`/`DELETE /feedbacks/:id/assignees` calls. Built via
    `superpowers:subagent-driven-development` — implementer/reviewer subagent
-   pairs per task, all clean on first or with only Minor findings (logged in
-   that plan's now-deleted SDD workspace ledger, summarized in the plan's
-   git history). Manually verified end-to-end with Playwright against the
+   pairs per task, all clean on first pass or with only Minor findings. The
+   final whole-branch review caught one cross-task Critical (editing the
+   main form wiped the cached `assignees` field, crashing the new section —
+   see `docs/backend-followups.md` item 9 for the root cause and the fix);
+   that fix round is recorded in the git history between commits `b4f836d`
+   and `3c735f3`. Manually verified end-to-end with Playwright against the
    real local backend as both Reviewer and Developer.
 
 ## Backend gaps discovered (see `docs/backend-followups.md`)
