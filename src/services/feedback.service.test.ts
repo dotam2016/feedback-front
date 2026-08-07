@@ -178,3 +178,35 @@ describe('issueService.getById', () => {
     expect(result).toEqual(issue)
   })
 })
+
+describe('feedbackService.assignDeveloper', () => {
+  it('posts the developerId to the assignees endpoint', async () => {
+    let capturedBody: unknown
+    server.use(
+      http.post(`${api.defaults.baseURL}/feedbacks/f1/assignees`, async ({ request }) => {
+        capturedBody = await request.json()
+        return HttpResponse.json({ success: true }, { status: 201 })
+      }),
+    )
+
+    await feedbackService.assignDeveloper('f1', 'dev-1')
+
+    expect(capturedBody).toEqual({ developerId: 'dev-1' })
+  })
+})
+
+describe('feedbackService.unassignDeveloper', () => {
+  it('sends a DELETE to the assignee endpoint for the given developer', async () => {
+    let called = false
+    server.use(
+      http.delete(`${api.defaults.baseURL}/feedbacks/f1/assignees/dev-1`, () => {
+        called = true
+        return HttpResponse.json({ success: true })
+      }),
+    )
+
+    await feedbackService.unassignDeveloper('f1', 'dev-1')
+
+    expect(called).toBe(true)
+  })
+})

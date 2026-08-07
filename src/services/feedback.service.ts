@@ -26,4 +26,12 @@ export const feedbackService = {
     const { data } = await api.patch<Feedback>(`/feedbacks/${id}`, payload)
     return data
   },
+
+  async assignDeveloper(feedbackId: string, developerId: string): Promise<void> {
+    await api.post(`/feedbacks/${feedbackId}/assignees`, { developerId })
+  },
+
+  async unassignDeveloper(feedbackId: string, developerId: string): Promise<void> {
+    await api.delete(`/feedbacks/${feedbackId}/assignees/${developerId}`)
+  },
 }
