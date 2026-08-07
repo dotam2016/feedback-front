@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/msw/server'
 import { api } from '@/lib/axios'
-import { useCreateFeedbackMutation } from './useFeedbacks'
+import { useCreateFeedbackMutation, useUpdateFeedbackAssigneesMutation } from './useFeedbacks'
 
 function createWrapper() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -131,5 +131,68 @@ describe('useCreateFeedbackMutation', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
 
     expect(result.current.data?.id).toBe('feedback-2')
+  })
+})
+
+describe('useUpdateFeedbackAssigneesMutation', () => {
+  it('unassigns removed developers before assigning new ones, then invalidates the feedback query', async () => {
+    const calls: string[] = []
+    server.use(
+      http.delete(`${api.defaults.baseURL}/feedbacks/f1/assignees/dev-old`, () => {
+        calls.push('unassign:dev-old')
+        return HttpResponse.json({ success: true })
+      }),
+      http.post(`${api.defaults.baseURL}/feedbacks/f1/assignees`, async ({ request }) => {
+        const body = (await request.json()) as { developerId: string }
+        calls.push(`assign:${body.developerId}`)
+        return HttpResponse.json({ success: true }, { status: 201 })
+      }),
+    )
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+    function Wrapper({ children }: { children: ReactNode }) {
+      return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    }
+
+    const { result } = renderHook(() => useUpdateFeedbackAssigneesMutation('f1'), {
+      wrapper: Wrapper,
+    })
+
+    result.current.mutate({ toAdd: ['dev-new'], toRemove: ['dev-old'] })
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    expect(calls).toEqual(['unassign:dev-old', 'assign:dev-new'])
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['feedbacks', 'f1'] })
+  })
+
+  it('still invalidates the feedback query when a call fails partway through', async () => {
+    server.use(
+      http.delete(`${api.defaults.baseURL}/feedbacks/f1/assignees/dev-old`, () =>
+        HttpResponse.json(
+          {
+            statusCode: 403,
+            error: 'Forbidden',
+            message: 'Bạn không có quyền thực hiện thao tác này.',
+          },
+          { status: 403 },
+        ),
+      ),
+    )
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
+    function Wrapper({ children }: { children: ReactNode }) {
+      return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    }
+
+    const { result } = renderHook(() => useUpdateFeedbackAssigneesMutation('f1'), {
+      wrapper: Wrapper,
+    })
+
+    result.current.mutate({ toAdd: [], toRemove: ['dev-old'] })
+
+    await waitFor(() => expect(result.current.isError).toBe(true))
+
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['feedbacks', 'f1'] })
   })
 })

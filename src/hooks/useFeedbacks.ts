@@ -131,3 +131,29 @@ export function useUpdateFeedbackMutation(feedbackId: string) {
     },
   })
 }
+
+export interface UpdateFeedbackAssigneesInput {
+  toAdd: string[]
+  toRemove: string[]
+}
+
+export function useUpdateFeedbackAssigneesMutation(feedbackId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation<void, ApiErrorBody, UpdateFeedbackAssigneesInput>({
+    mutationFn: async ({ toAdd, toRemove }) => {
+      for (const developerId of toRemove) {
+        await feedbackService.unassignDeveloper(feedbackId, developerId)
+      }
+      for (const developerId of toAdd) {
+        await feedbackService.assignDeveloper(feedbackId, developerId)
+      }
+    },
+    onSettled: () => {
+      // Refetch regardless of success/failure so the UI always reflects
+      // true server state, even after a partial failure (some calls landed,
+      // one didn't) — the caller's diff-on-retry logic depends on this.
+      queryClient.invalidateQueries({ queryKey: ['feedbacks', feedbackId] })
+    },
+  })
+}
