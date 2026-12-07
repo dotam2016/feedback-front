@@ -27,6 +27,7 @@ import { PRIORITY_BADGE_VARIANT, STATUS_BADGE_VARIANT } from '@/pages/feedbacks/
 import type { FeedbackPriority, FeedbackStatus } from '@/types/feedback'
 import { feedbackEditFormSchema, type FeedbackEditFormValues } from './feedback-edit-form-schema'
 import { AssigneeSection } from './assignee-section'
+import { CommentSection } from './comment-section'
 
 const STATUS_OPTIONS: FeedbackStatus[] = ['open', 'in_progress', 'resolved', 'closed']
 const PRIORITY_OPTIONS: FeedbackPriority[] = ['low', 'medium', 'high', 'urgent']
@@ -302,6 +303,8 @@ export function FeedbackDetailPage() {
         assignees={feedback.assignees}
         canManage={role === 'reviewer'}
       />
+
+      <CommentSection feedbackId={feedbackId} />
     </div>
   )
 }

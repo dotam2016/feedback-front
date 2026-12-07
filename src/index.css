@@ -138,3 +138,12 @@
 .theme-transitioning * {
   transition: none !important;
 }
+
+/* Briefly highlights the comment opened via ?commentId= (see CommentSection). */
+.comment-highlight {
+  outline: 2px solid var(--ring);
+  border-radius: var(--radius-lg);
+}
+.comment-highlight > [data-slot='card'] {
+  background-color: var(--accent);
+}
