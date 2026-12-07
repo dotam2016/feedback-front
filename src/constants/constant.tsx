@@ -1,4 +1,4 @@
-import type { UserRole } from '@/types/auth'
+import type { AccountStatus, UserRole } from '@/types/auth'
 import type { FeedbackPriority, FeedbackStatus } from '@/types/feedback'
 
 export const PAGE_SIZE_OPTIONS = [10, 20, 50]
@@ -22,3 +22,12 @@ export const FEEDBACK_PRIORITY_LABEL: Record<FeedbackPriority, string> = {
   high: 'Cao',
   urgent: 'Khẩn cấp',
 }
+
+export const ACCOUNT_STATUS_LABEL: Record<AccountStatus, string> = {
+  active: 'Hoạt động',
+  temporarily_locked: 'Bị khoá tạm thời',
+  disabled: 'Đã vô hiệu hoá',
+}
+
+/** Default password the backend assigns on create / reset (POST /users, /users/:id/reset-password). */
+export const DEFAULT_PASSWORD_HINT = 'Hivelab123@'

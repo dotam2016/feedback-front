@@ -18,3 +18,15 @@ export interface UserLookup {
   role: UserRole
   avatarUrl: string | null
 }
+
+export interface CreateUserPayload {
+  username: string
+  email: string
+  role: UserRole
+  name?: string
+}
+
+export interface UpdateProfilePayload {
+  name?: string
+  avatarUrl?: string
+}
