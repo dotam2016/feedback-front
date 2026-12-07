@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Card, CardContent } from '@/components/ui/card'
@@ -8,6 +8,8 @@ import { Label } from '@/components/ui/label'
 import { ROLE_LABEL } from '@/constants/constant'
 import {
   useChangePasswordMutation,
+  useDeleteAvatarMutation,
+  useUploadAvatarMutation,
   useProfileQuery,
   useUpdateProfileMutation,
 } from '@/hooks/useAuth'
@@ -20,6 +22,103 @@ import {
   profileFormSchema,
   type ProfileFormValues,
 } from './profile-form-schema'
+
+const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/webp']
+const AVATAR_MAX_BYTES = 2 * 1024 * 1024
+
+function AvatarSection({ profile }: { profile: User }) {
+  const uploadMutation = useUploadAvatarMutation()
+  const deleteMutation = useDeleteAvatarMutation()
+  const [file, setFile] = useState<File | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  // Object URL for the pre-upload preview; revoked when the selection changes.
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
+  useEffect(() => () => (preview ? URL.revokeObjectURL(preview) : undefined), [preview])
+
+  const onSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = event.target.files?.[0] ?? null
+    event.target.value = ''
+    setError(null)
+    if (selected && !AVATAR_TYPES.includes(selected.type)) {
+      setError('Chỉ chấp nhận ảnh PNG, JPEG hoặc WebP.')
+    } else if (selected && selected.size > AVATAR_MAX_BYTES) {
+      setError('Ảnh vượt quá 2MB.')
+    } else {
+      setFile(selected)
+    }
+  }
+
+  const onUpload = () => {
+    if (!file) return
+    setError(null)
+    uploadMutation.mutate(file, {
+      onSuccess: () => setFile(null),
+      onError: (e) =>
+        setError(e.statusCode === 413 ? 'Ảnh vượt quá 2MB.' : e.message.join(' ')),
+    })
+  }
+
+  const shown = preview ?? profile.avatarUrl
+  return (
+    <div className="flex flex-col gap-2">
+      <Label>Ảnh đại diện</Label>
+      <div className="flex items-center gap-4">
+        {shown ? (
+          <img src={shown} alt="Avatar" className="size-16 rounded-full object-cover" />
+        ) : (
+          <div className="flex size-16 items-center justify-center rounded-full bg-accent text-xl font-semibold">
+            {profile.name.charAt(0).toUpperCase()}
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" asChild>
+            <label>
+              Chọn ảnh
+              <input
+                type="file"
+                accept={AVATAR_TYPES.join(',')}
+                aria-label="Chọn ảnh đại diện"
+                className="sr-only"
+                onChange={onSelect}
+              />
+            </label>
+          </Button>
+          {file && (
+            <Button type="button" size="sm" disabled={uploadMutation.isPending} onClick={onUpload}>
+              {uploadMutation.isPending ? 'Đang tải lên...' : 'Tải lên'}
+            </Button>
+          )}
+          {file && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => setFile(null)}>
+              Bỏ chọn
+            </Button>
+          )}
+          {!file && profile.avatarUrl && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={deleteMutation.isPending}
+              onClick={() =>
+                deleteMutation.mutate(undefined, {
+                  onError: (e) => setError(e.message.join(' ')),
+                })
+              }
+            >
+              Xoá ảnh
+            </Button>
+          )}
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">PNG, JPEG hoặc WebP, tối đa 2MB.</p>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
 
 function ProfileForm({ profile }: { profile: User }) {
   const updateProfileMutation = useUpdateProfileMutation()
@@ -37,10 +136,12 @@ function ProfileForm({ profile }: { profile: User }) {
   const onSubmit = (values: ProfileFormValues) => {
     setSaved(false)
     updateProfileMutation.mutate(
-      // Empty avatar = leave unchanged: the backend (@IsUrl) has no way to clear it.
+      // Only send the URL when edited (clearing is the "Xoá ảnh" button); an external URL is never file-deleted.
       {
         name: values.name,
-        ...(values.avatarUrl ? { avatarUrl: values.avatarUrl } : {}),
+        ...(values.avatarUrl && values.avatarUrl !== (profile.avatarUrl ?? '')
+          ? { avatarUrl: values.avatarUrl }
+          : {}),
       },
       {
         onSuccess: () => setSaved(true),
@@ -192,7 +293,16 @@ export function SettingsAccountPage() {
               Không tải được thông tin tài khoản.
             </p>
           )}
-          {profileQuery.data && <ProfileForm profile={profileQuery.data} />}
+          {profileQuery.data && (
+            <>
+              <AvatarSection profile={profileQuery.data} />
+              {/* key: remount so the URL field reflects an avatar just uploaded/removed above. */}
+              <ProfileForm
+                key={profileQuery.data.avatarUrl ?? ''}
+                profile={profileQuery.data}
+              />
+            </>
+          )}
         </CardContent>
       </Card>
 

@@ -9,6 +9,12 @@ export interface Attachment {
   createdAt: string
 }
 
+export interface CommentRef {
+  id: string
+  feedbackId: string
+  commentNo: number | null
+}
+
 export interface FeedbackComment {
   id: string
   feedbackId: string | null

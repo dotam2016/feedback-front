@@ -201,9 +201,17 @@ export function AppLayout() {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="flex size-8 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">
-              {avatarInitial}
-            </div>
+            {profileQuery.data?.avatarUrl ? (
+              <img
+                src={profileQuery.data.avatarUrl}
+                alt=""
+                className="size-8 rounded-full object-cover"
+              />
+            ) : (
+              <div className="flex size-8 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">
+                {avatarInitial}
+              </div>
+            )}
             <div className="flex flex-col leading-tight">
               <span className="text-sm font-medium">{displayName || roleLabel}</span>
               {displayName && <span className="text-xs text-muted-foreground">{roleLabel}</span>}

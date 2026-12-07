@@ -17,6 +17,7 @@ import { AdminUsersPage } from '@/pages/admin-users'
 import { AdminUserCreatePage } from '@/pages/admin-user-create'
 import { AdminUserDetailPage } from '@/pages/admin-user-detail'
 import { AdminStorageCleanupPage } from '@/pages/admin-storage-cleanup'
+import { CommentRedirectPage } from '@/pages/comment-redirect'
 import { AuthGate } from '@/routes/AuthGate'
 import { RequireFullAuth } from '@/routes/RequireFullAuth'
 import { RequireRole } from '@/routes/RequireRole'
@@ -43,6 +44,7 @@ export const router = createBrowserRouter([
               { path: 'issues', element: <IssuesPage /> },
               { path: 'developers', element: <DevelopersPage /> },
               { path: 'developers/:developerId', element: <DeveloperDetailPage /> },
+              { path: 'comments/:commentId', element: <CommentRedirectPage /> },
               { path: 'notifications', element: <NotificationsPage /> },
               { path: 'settings/account', element: <SettingsAccountPage /> },
               {

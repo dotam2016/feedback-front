@@ -168,3 +168,16 @@ describe('CommentSection', () => {
     ).toBe(true)
   })
 })
+
+describe('@mention highlighting', () => {
+  it('highlights @username in text but not in code or emails', async () => {
+    mockCommon([
+      { ...COMMENT, body: 'cc @HV0035 and `@incode` mail a@b.com' },
+    ])
+    const { container } = renderWithProviders(<CommentSection feedbackId="f1" />)
+    await screen.findByText('Rev One')
+
+    const mentions = [...container.querySelectorAll('.mention')].map((el) => el.textContent)
+    expect(mentions).toEqual(['@HV0035'])
+  })
+})

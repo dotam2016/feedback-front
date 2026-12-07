@@ -5,7 +5,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import { APP_NAME } from '@/constants/constant'
+import { APP_NAME, RATE_LIMITED_MESSAGE } from '@/constants/constant'
 import { PATHS } from '@/routes/paths'
 import { useAuthStore } from '@/stores/auth.store'
 import { useLoginMutation } from '@/hooks/useAuth'
@@ -35,7 +35,10 @@ export function LoginPage() {
       onSuccess: (data) => {
         navigate(data.mustChangePassword ? PATHS.forcePasswordChange : PATHS.dashboard)
       },
-      onError: (error) => setError('root', { message: error.message[0] }),
+      onError: (error) =>
+        setError('root', {
+          message: error.statusCode === 429 ? RATE_LIMITED_MESSAGE : error.message[0],
+        }),
     })
   }
 

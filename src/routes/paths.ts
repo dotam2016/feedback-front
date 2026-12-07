@@ -10,6 +10,7 @@ export const PATHS = {
   developerDetail: (id: string) => `/developers/${id}`,
   issues: '/issues',
   notifications: '/notifications',
+  commentPermalink: (id: string) => `/comments/${id}`,
   settingsAccount: '/settings/account',
   settingsPermissions: '/settings/permissions',
   adminUsers: '/admin/users',

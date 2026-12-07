@@ -3,6 +3,7 @@ import { commentService } from '@/services/comment.service'
 import type { ApiErrorBody } from '@/lib/axios'
 import type {
   Attachment,
+  CommentRef,
   CreateCommentPayload,
   FeedbackComment,
 } from '@/types/comment'
@@ -14,6 +15,14 @@ export function useCommentsQuery(feedbackId: string) {
   return useQuery<FeedbackComment[], ApiErrorBody>({
     queryKey: commentsKey(feedbackId),
     queryFn: () => commentService.list(feedbackId),
+  })
+}
+
+export function useCommentRefQuery(commentId: string) {
+  return useQuery<CommentRef, ApiErrorBody>({
+    queryKey: ['comments', commentId, 'ref'],
+    queryFn: () => commentService.resolve(commentId),
+    retry: false,
   })
 }
 

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { format } from 'date-fns'
 import { Link } from 'react-router-dom'
+import { Badge } from '@/components/ui/badge'
+import { NOTIFICATION_TYPE_LABEL } from '@/constants/constant'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
@@ -59,6 +61,14 @@ export function NotificationsPage() {
             <Card className={cn(!item.isRead && 'border-primary')}>
               <CardContent className="flex items-start justify-between gap-4">
                 <div className="flex flex-col gap-1">
+                  {item.type && (
+                    <Badge
+                      variant={item.type === 'mentioned' ? 'default' : 'secondary'}
+                      className="w-fit"
+                    >
+                      {NOTIFICATION_TYPE_LABEL[item.type] ?? item.type}
+                    </Badge>
+                  )}
                   <span
                     className={cn('text-sm', !item.isRead && 'font-semibold')}
                   >

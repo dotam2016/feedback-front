@@ -92,3 +92,15 @@ describe('NotificationsPage pagination', () => {
     ).not.toBeInTheDocument()
   })
 })
+
+describe('NotificationsPage mention label', () => {
+  it('labels a mentioned notification', async () => {
+    server.use(
+      http.get(url('/notifications'), () =>
+        HttpResponse.json([{ ...N1, type: 'mentioned', title: 'Bạn được nhắc đến' }]),
+      ),
+    )
+    renderWithProviders(<NotificationsPage />)
+    expect(await screen.findByText('Được nhắc đến')).toBeInTheDocument()
+  })
+})

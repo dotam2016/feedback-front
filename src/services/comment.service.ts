@@ -1,11 +1,17 @@
 import { api } from '@/lib/axios'
 import type {
   Attachment,
+  CommentRef,
   CreateCommentPayload,
   FeedbackComment,
 } from '@/types/comment'
 
 export const commentService = {
+  /** Resolves a comment id to its feedback (permalink redirect). 403/404 carry no content. */
+  async resolve(id: string): Promise<CommentRef> {
+    const { data } = await api.get<CommentRef>(`/comments/${id}`)
+    return data
+  },
   async list(feedbackId: string): Promise<FeedbackComment[]> {
     const { data } = await api.get<FeedbackComment[]>(
       `/feedbacks/${feedbackId}/comments`,

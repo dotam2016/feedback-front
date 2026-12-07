@@ -22,6 +22,19 @@ export const userService = {
     const { data } = await api.patch<User>('/users/me', payload)
     return data
   },
+  async uploadAvatar(file: File): Promise<User> {
+    const form = new FormData()
+    form.append('file', file)
+    // Drop the instance-default JSON Content-Type so the browser sets the multipart boundary.
+    const { data } = await api.post<User>('/users/me/avatar', form, {
+      headers: { 'Content-Type': undefined },
+    })
+    return data
+  },
+  async deleteAvatar(): Promise<User> {
+    const { data } = await api.delete<User>('/users/me/avatar')
+    return data
+  },
   async create(payload: CreateUserPayload): Promise<User> {
     const { data } = await api.post<User>('/users', payload)
     return data

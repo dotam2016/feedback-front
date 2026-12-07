@@ -100,6 +100,22 @@ export function useChangePasswordMutation() {
   })
 }
 
+export function useUploadAvatarMutation() {
+  const queryClient = useQueryClient()
+  return useMutation<User, ApiErrorBody, File>({
+    mutationFn: userService.uploadAvatar,
+    onSuccess: (user) => queryClient.setQueryData(SELF_QUERY_KEY, user),
+  })
+}
+
+export function useDeleteAvatarMutation() {
+  const queryClient = useQueryClient()
+  return useMutation<User, ApiErrorBody, void>({
+    mutationFn: userService.deleteAvatar,
+    onSuccess: (user) => queryClient.setQueryData(SELF_QUERY_KEY, user),
+  })
+}
+
 /** Full own profile from GET /users/me — unlike useLoginProfile it survives a hard refresh. */
 export function useProfileQuery() {
   const meQuery = useMeQuery()
