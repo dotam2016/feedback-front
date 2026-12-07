@@ -1,16 +1,49 @@
 import { useEffect } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronRight, Home, LogOut, MessageSquare, Moon, PanelLeft, Sun } from 'lucide-react'
+import {
+  Bell,
+  ChevronRight,
+  Home,
+  ListTodo,
+  LogOut,
+  MessageSquare,
+  Moon,
+  PanelLeft,
+  Settings,
+  ShieldCheck,
+  Sun,
+  Trash2,
+  UserCog,
+  Users,
+} from 'lucide-react'
 import { useUIStore } from '@/stores/ui.store'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { APP_NAME, ROLE_LABEL } from '@/constants/constant'
 import { PATHS } from '@/routes/paths'
-import { useLoginProfile, useLogoutMutation, useMeQuery } from '@/hooks/useAuth'
+import { useLoginProfile, useLogoutMutation, useMeQuery, useProfileQuery } from '@/hooks/useAuth'
+import { useNotificationSocket, useNotificationsQuery } from '@/hooks/useNotifications'
+import type { UserRole } from '@/types/auth'
 
-const navItems = [
+interface NavItem {
+  to: string
+  label: string
+  icon: typeof Home
+  end: boolean
+  /** Omit = visible to every role. */
+  role?: UserRole
+}
+
+const navItems: NavItem[] = [
   { to: PATHS.dashboard, label: 'Dashboard', icon: Home, end: true },
   { to: PATHS.feedbacks, label: 'Feedbacks', icon: MessageSquare, end: false },
+  { to: PATHS.issues, label: 'Issues', icon: ListTodo, end: false },
+  { to: PATHS.developers, label: 'Developers', icon: Users, end: false },
+  { to: PATHS.notifications, label: 'Thông báo', icon: Bell, end: false },
+  { to: PATHS.settingsAccount, label: 'Tài khoản', icon: UserCog, end: false },
+  { to: PATHS.settingsPermissions, label: 'Phân quyền', icon: ShieldCheck, end: false, role: 'reviewer' },
+  { to: PATHS.adminUsers, label: 'Quản lý user', icon: Settings, end: false, role: 'reviewer' },
+  { to: PATHS.adminStorageCleanup, label: 'Dọn storage', icon: Trash2, end: false, role: 'reviewer' },
 ]
 
 function Breadcrumb() {
@@ -62,6 +95,12 @@ export function AppLayout() {
   const meQuery = useMeQuery()
   const loginProfile = useLoginProfile()
   const logoutMutation = useLogoutMutation()
+  const profileQuery = useProfileQuery()
+  const notificationsQuery = useNotificationsQuery()
+  useNotificationSocket()
+  const unreadCount = notificationsQuery.data?.filter((item) => !item.isRead).length ?? 0
+  const role = meQuery.data?.role
+  const visibleNavItems = navItems.filter((item) => !item.role || item.role === role)
 
   useEffect(() => {
     const root = document.documentElement
@@ -78,7 +117,7 @@ export function AppLayout() {
     return () => cancelAnimationFrame(raf)
   }, [isDarkMode])
 
-  const displayName = loginProfile.data?.name ?? ''
+  const displayName = profileQuery.data?.name ?? loginProfile.data?.name ?? ''
   const roleLabel = meQuery.data ? (ROLE_LABEL[meQuery.data.role] ?? meQuery.data.role) : ''
   const avatarInitial = (displayName || roleLabel).charAt(0).toUpperCase() || '?'
 
@@ -100,7 +139,7 @@ export function AppLayout() {
           <span className="text-xl font-bold whitespace-nowrap text-primary">{APP_NAME}</span>
         </div>
         <nav className="flex flex-1 flex-col gap-1 px-3 py-2">
-          {navItems.map(({ to, label, icon: Icon, end }) => (
+          {visibleNavItems.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -116,6 +155,11 @@ export function AppLayout() {
             >
               <Icon className="size-4 shrink-0" />
               <CollapsibleText isVisible={isSidebarOpen}>{label}</CollapsibleText>
+              {to === PATHS.notifications && unreadCount > 0 && isSidebarOpen && (
+                <span className="ml-auto rounded-full bg-destructive px-1.5 text-xs text-white">
+                  {unreadCount}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -137,6 +181,18 @@ export function AppLayout() {
               <Button variant="ghost" size="icon">
                 <Home className="size-4" />
               </Button>
+            </NavLink>
+            <NavLink to={PATHS.notifications} className="relative inline-flex" aria-label="Thông báo">
+              <Button variant="ghost" size="icon" tabIndex={-1}>
+                <Bell className="size-4" />
+              </Button>
+              {unreadCount > 0 && (
+                <span
+                  className="absolute top-0.5 right-0.5 min-w-4 rounded-full bg-destructive px-1 text-center text-[10px] leading-4 text-white"
+                >
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
             </NavLink>
             <Button variant="ghost" size="sm" onClick={toggleDarkMode}>
               {isDarkMode ? <Sun className="size-4" /> : <Moon className="size-4" />}
