@@ -62,9 +62,12 @@ export function useLoginMutation() {
     mutationFn: authService.login,
     onSuccess: async (data) => {
       queryClient.setQueryData(PROFILE_QUERY_KEY, data)
-      // Await the refetch: the page navigates right after this, and RequireFullAuth would
-      // otherwise still see the stale 401 error from before login and bounce back to /login.
-      await queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY })
+      // Write /auth/me straight into the cache instead of invalidateQueries(). Refetching a ME query that
+      // has no data yet flips it back to `pending`, so AuthGate swaps the whole <Outlet/> for its loader,
+      // unmounts LoginPage and the per-call navigate() in its mutate() options never fires (silent
+      // "stays on login", always right after logout because queryClient.clear() dropped the data).
+      // A failed /auth/me here rejects the mutation, so the login form shows an error instead.
+      queryClient.setQueryData(ME_QUERY_KEY, await authService.me())
     },
     onError: (error) => {
       if (error.message.includes(GATE_NOT_PASSED_MESSAGE)) {
