@@ -42,6 +42,19 @@ export function useResetPasswordMutation() {
   })
 }
 
+export function useDeleteUserMutation() {
+  const queryClient = useQueryClient()
+  return useMutation<{ success: boolean }, ApiErrorBody, string>({
+    mutationFn: userService.remove,
+    onSuccess: () => {
+      // Soft-deleted accounts disappear from both the users and developers lists.
+      queryClient.invalidateQueries({ queryKey: ['users'] })
+      queryClient.invalidateQueries({ queryKey: ['developers'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+}
+
 export function useUsersLookupQuery(ids: string[]) {
   const sortedIds = [...ids].sort()
   return useQuery<UserLookup[], ApiErrorBody>({

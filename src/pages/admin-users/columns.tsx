@@ -1,6 +1,7 @@
 import { format } from 'date-fns'
 import type { ColumnDef } from '@tanstack/react-table'
 import type { VariantProps } from 'class-variance-authority'
+import { Button } from '@/components/ui/button'
 import { Badge, type badgeVariants } from '@/components/ui/badge'
 import { ACCOUNT_STATUS_LABEL, ROLE_LABEL } from '@/constants/constant'
 import type { AccountStatus } from '@/types/auth'
@@ -15,7 +16,16 @@ export const ACCOUNT_STATUS_BADGE_VARIANT: Record<AccountStatus, BadgeVariant> =
     disabled: 'outline',
   }
 
-export function createUserColumns(): ColumnDef<User, unknown>[] {
+interface UserColumnOptions {
+  /** When provided, rows for which `canDelete` is true get a Delete button. */
+  canDelete?: (user: User) => boolean
+  onDelete?: (user: User) => void
+}
+
+export function createUserColumns({
+  canDelete,
+  onDelete,
+}: UserColumnOptions = {}): ColumnDef<User, unknown>[] {
   return [
     { accessorKey: 'username', header: 'Username' },
     { accessorKey: 'name', header: 'Tên' },
@@ -42,5 +52,28 @@ export function createUserColumns(): ColumnDef<User, unknown>[] {
       cell: ({ row }) =>
         format(new Date(row.original.createdAt), 'dd/MM/yyyy HH:mm'),
     },
+    ...(canDelete && onDelete
+      ? [
+          {
+            id: 'actions',
+            header: '',
+            cell: ({ row }) =>
+              canDelete(row.original) ? (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  aria-label={`Xóa ${row.original.username}`}
+                  // Keep the row's navigate-on-click from firing.
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    onDelete(row.original)
+                  }}
+                >
+                  Xóa
+                </Button>
+              ) : null,
+          } satisfies ColumnDef<User, unknown>,
+        ]
+      : []),
   ]
 }
