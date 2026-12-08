@@ -1,12 +1,15 @@
-import { describe, expect, it } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
 import { api } from '@/lib/axios'
 import { server } from '@/test/msw/server'
 import { renderWithProviders } from '@/test/render'
+import type { User } from '@/types/user'
 import { AdminUsersPage } from './index'
+import { DeleteDeveloperDialog } from './delete-developer-dialog'
 
 const url = (path: string) => `${api.defaults.baseURL}${path}`
 const base = {
@@ -25,6 +28,8 @@ function setup(
   role: 'reviewer' | 'developer',
   deleteStatus = 200,
   delayMs = 0,
+  // Returns the list for the n-th GET /users call (1-based).
+  listFor: (call: number) => typeof USERS = () => USERS,
 ) {
   const calls: string[] = []
   const listCalls = { count: 0 }
@@ -34,7 +39,7 @@ function setup(
     ),
     http.get(url('/users'), () => {
       listCalls.count += 1
-      return HttpResponse.json(USERS)
+      return HttpResponse.json(listFor(listCalls.count))
     }),
     http.delete(url('/users/:id'), async ({ params }) => {
       calls.push(String(params.id))
@@ -166,7 +171,11 @@ describe('AdminUsersPage delete developer', () => {
     const pending = await screen.findByRole('button', { name: 'Đang xóa...' })
     expect(pending).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Hủy' })).toBeDisabled()
-    await userEvent.keyboard('{Escape}{Enter}')
+    await userEvent.keyboard('{Escape}')
+    // Enter on the still-enabled input must not submit a second time.
+    const input = screen.getByRole('textbox')
+    fireEvent.keyDown(input, { key: 'Enter' })
+    fireEvent.keyDown(input, { key: 'Enter' })
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
@@ -191,11 +200,19 @@ describe('AdminUsersPage delete developer', () => {
   })
 
   it('refetches the list after a 404 so the stale row can disappear', async () => {
-    const { listCalls } = setup('reviewer', 404)
+    const { listCalls } = setup('reviewer', 404, 0, (call) =>
+      call === 1 ? USERS : USERS.filter((u) => u.id !== 'd1'),
+    )
     await userEvent.type(await openDialog(), 'DELETE')
     await userEvent.click(screen.getByRole('button', { name: 'Xóa tài khoản' }))
     await screen.findByRole('alert')
     await waitFor(() => expect(listCalls.count).toBeGreaterThan(1))
+    // The stale row's Delete button is gone (the dialog itself stays open).
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Xóa dev1' }),
+      ).not.toBeInTheDocument(),
+    )
   })
 
   it('clears the success notice when a new delete popup is opened', async () => {
@@ -207,5 +224,85 @@ describe('AdminUsersPage delete developer', () => {
     expect(
       screen.queryByText('Đã xóa tài khoản developer dev1.'),
     ).not.toBeInTheDocument()
+  })
+
+  it('clears the success notice when the status filter changes', async () => {
+    setup('reviewer')
+    await userEvent.type(await openDialog(), 'DELETE')
+    await userEvent.click(screen.getByRole('button', { name: 'Xóa tài khoản' }))
+    await screen.findByText('Đã xóa tài khoản developer dev1.')
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'Trạng thái tài khoản' }),
+    )
+    await userEvent.click(
+      await screen.findByRole('option', { name: /Hoạt động|active/i }),
+    )
+    expect(
+      screen.queryByText('Đã xóa tài khoản developer dev1.'),
+    ).not.toBeInTheDocument()
+  })
+})
+
+describe('DeleteDeveloperDialog closing animation', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('keeps the closing name during the exit animation and shows the right name when reopened', async () => {
+    // jsdom has no CSS animations, so Radix would unmount immediately. Fake a
+    // changing animationName so Presence waits for `animationend` like a browser.
+    let animationName = 'in'
+    const real = window.getComputedStyle.bind(window)
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+      const styles = real(el, pseudo)
+      return new Proxy(styles, {
+        get: (target, prop) =>
+          prop === 'animationName'
+            ? animationName
+            : Reflect.get(target, prop) instanceof Function
+              ? (
+                  Reflect.get(target, prop) as (...a: unknown[]) => unknown
+                ).bind(target)
+              : Reflect.get(target, prop),
+      })
+    })
+    const second = { ...USERS[1], id: 'd2', username: 'dev2', name: 'Dev Two' }
+
+    function Harness() {
+      const [user, setUser] = useState<User | null>(null)
+      return (
+        <>
+          <button onClick={() => setUser(USERS[1] as User)}>open1</button>
+          <button onClick={() => setUser(second as User)}>open2</button>
+          <button
+            onClick={() => {
+              animationName = 'out'
+              setUser(null)
+            }}
+          >
+            close
+          </button>
+          <DeleteDeveloperDialog
+            user={user}
+            onClose={() => {}}
+            onDeleted={() => {}}
+          />
+        </>
+      )
+    }
+    renderWithProviders(<Harness />)
+
+    // Modal dialogs set pointer-events: none on the body, so click without userEvent.
+    fireEvent.click(screen.getByText('open1'))
+    expect(await screen.findByText('Dev One')).toBeInTheDocument()
+    // Modal dialogs set pointer-events: none on the body, so click without userEvent.
+    fireEvent.click(screen.getByText('close'))
+    // Still mounted (animation pending) and still describing the same user.
+    expect(screen.getByText('Dev One')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toHaveTextContent('(dev1)')
+
+    animationName = 'in'
+    // Modal dialogs set pointer-events: none on the body, so click without userEvent.
+    fireEvent.click(screen.getByText('open2'))
+    expect(await screen.findByText('Dev Two')).toBeInTheDocument()
+    expect(screen.queryByText('Dev One')).not.toBeInTheDocument()
   })
 })
