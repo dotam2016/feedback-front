@@ -1,0 +1,48 @@
+# Claude PR review.
+# Owner setup: (1) create secret CLAUDE_CODE_OAUTH_TOKEN by running /install-github-app or `claude setup-token`, then add it in repo Settings > Secrets and variables > Actions;
+# (2) install the Claude GitHub App (/install-github-app does this too).
+name: Claude Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  id-token: write # needed by the action to exchange an OIDC token for the Claude App token
+
+jobs:
+  review:
+    # Skip drafts and forks (forks have no access to secrets)
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          use_sticky_comment: true
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request's diff (use `gh pr diff` and `gh pr view`). Follow CLAUDE.md / AGENTS.md if present.
+            Look for: correctness bugs, security issues (auth, validation at trust boundaries),
+            edge cases (empty, null, 0, boundaries), regressions in related flows, and leftover debug code
+            (console.log, temp comments, dead code).
+            Do not nitpick style or formatting.
+            Post inline comments only for real problems, then ONE short summary comment.
+            Write all comments in Vietnamese.
+            Never approve or request changes; comment only.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
