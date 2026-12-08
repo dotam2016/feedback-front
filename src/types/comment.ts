@@ -20,6 +20,8 @@ export interface FeedbackComment {
   feedbackId: string | null
   authorId: string | null
   commentNo: number | null
+  /** Parent comment id; null for top-level comments. */
+  parentId: string | null
   body: string
   createdAt: string
   updatedAt: string
@@ -30,4 +32,5 @@ export interface FeedbackComment {
 export interface CreateCommentPayload {
   body: string
   attachmentIds?: string[]
+  parentId?: string
 }

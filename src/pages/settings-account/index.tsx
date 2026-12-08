@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/ui/password-input'
 import { Label } from '@/components/ui/label'
 import { ROLE_LABEL } from '@/constants/constant'
 import {
@@ -244,9 +245,8 @@ function PasswordForm() {
       ).map(([name, label, autoComplete]) => (
         <div key={name} className="flex flex-col gap-2">
           <Label htmlFor={name}>{label}</Label>
-          <Input
+          <PasswordInput
             id={name}
-            type="password"
             autoComplete={autoComplete}
             aria-invalid={!!errors[name]}
             {...register(name)}
