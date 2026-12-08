@@ -61,7 +61,7 @@ export function TableData<TData>({
   })
 
   return (
-    <div className={cn('overflow-hidden rounded-lg border border-border', className)}>
+    <div className={cn('max-w-full overflow-x-auto rounded-lg border border-border', className)}>
       <Table>
         <TableHeader className="bg-muted/50">
           {table.getHeaderGroups().map((headerGroup) => (

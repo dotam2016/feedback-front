@@ -279,9 +279,10 @@ export function SettingsAccountPage() {
   const profileQuery = useProfileQuery()
 
   return (
-    <div className="flex max-w-xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">Tài khoản của tôi</h1>
 
+      <div className="grid items-start gap-6 lg:grid-cols-2">
       <Card>
         <CardContent className="flex flex-col gap-4">
           <h2 className="text-lg font-medium">Thông tin cá nhân</h2>
@@ -312,6 +313,7 @@ export function SettingsAccountPage() {
           <PasswordForm />
         </CardContent>
       </Card>
+      </div>
     </div>
   )
 }

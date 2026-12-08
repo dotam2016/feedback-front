@@ -6,11 +6,23 @@ function Input({
   className,
   type,
   success,
+  onClick,
   ...props
 }: React.ComponentProps<'input'> & { success?: boolean }) {
   return (
     <input
       type={type}
+      onClick={(event) => {
+        onClick?.(event)
+        if (type === 'date') {
+          // Open the native picker from anywhere on the field, not only the right-hand icon.
+          try {
+            event.currentTarget.showPicker()
+          } catch {
+            // showPicker throws if unsupported or not user-activated; the icon still works.
+          }
+        }
+      }}
       data-slot="input"
       data-success={success ? true : undefined}
       className={cn(

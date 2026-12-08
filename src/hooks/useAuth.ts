@@ -60,9 +60,11 @@ export function useLoginMutation() {
 
   return useMutation<LoginResponse, ApiErrorBody, LoginPayload>({
     mutationFn: authService.login,
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       queryClient.setQueryData(PROFILE_QUERY_KEY, data)
-      queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY })
+      // Await the refetch: the page navigates right after this, and RequireFullAuth would
+      // otherwise still see the stale 401 error from before login and bounce back to /login.
+      await queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY })
     },
     onError: (error) => {
       if (error.message.includes(GATE_NOT_PASSED_MESSAGE)) {
@@ -74,15 +76,13 @@ export function useLoginMutation() {
 
 export function useLogoutMutation() {
   const queryClient = useQueryClient()
-  const clearGatePassed = useAuthStore((state) => state.clearGatePassed)
 
   return useMutation<void, ApiErrorBody, void>({
     mutationFn: authService.logout,
     onSettled: () => {
-      // Backend clears app_gate_token on logout too (confirmed via curl), so drop the local hint as well.
-      clearGatePassed()
-      queryClient.setQueryData(PROFILE_QUERY_KEY, null)
-      queryClient.removeQueries({ queryKey: ME_QUERY_KEY })
+      // Backend keeps the gate cookie on logout, so hasPassedGate stays true and the next login skips the gate.
+      // Drop everything so the next account never sees the previous one's cached data.
+      queryClient.clear()
     },
   })
 }

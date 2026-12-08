@@ -123,7 +123,7 @@ export function AppLayout() {
 
   const handleLogout = () => {
     logoutMutation.mutate(undefined, {
-      onSuccess: () => navigate(PATHS.gate),
+      onSuccess: () => navigate(PATHS.login),
     })
   }
 
@@ -171,7 +171,7 @@ export function AppLayout() {
         </CollapsibleText>
       </aside>
 
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="icon" onClick={toggleSidebar}>
@@ -222,7 +222,7 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className="flex-1 p-6">
+        <main className="min-w-0 flex-1 p-6">
           <Breadcrumb />
           <div className="mt-6">
             <Outlet />
