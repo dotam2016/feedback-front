@@ -256,9 +256,18 @@ function CommentThreadItem({
 
   return (
     <li className="flex flex-col gap-2">
-      <ul>
-        <CommentItem {...itemProps(thread.root)} />
-      </ul>
+      {thread.root.deletedAt ? (
+        <p
+          id={`comment-${thread.root.id}`}
+          className="rounded-lg border border-dashed px-4 py-3 text-sm italic text-muted-foreground"
+        >
+          Bình luận đã bị xóa
+        </p>
+      ) : (
+        <ul>
+          <CommentItem {...itemProps(thread.root)} />
+        </ul>
+      )}
       {replies.length > COLLAPSE_AFTER && (
         <Button
           type="button"
@@ -358,7 +367,7 @@ export function CommentSection({ feedbackId }: CommentSectionProps) {
   return (
     <section className="flex flex-col gap-4" aria-label="Bình luận">
       <h2 className="text-lg font-semibold">
-        Bình luận{comments ? ` (${comments.length})` : ''}
+        Bình luận{comments ? ` (${comments.filter((c) => !c.deletedAt).length})` : ''}
       </h2>
 
       {commentsQuery.isPending && (

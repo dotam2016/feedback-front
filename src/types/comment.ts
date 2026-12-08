@@ -25,7 +25,10 @@ export interface FeedbackComment {
   body: string
   createdAt: string
   updatedAt: string
+  /** Set on a tombstone: a deleted root kept only because it still has live replies (body is empty). */
   deletedAt: string | null
+  /** Live replies under this comment (0 on replies). */
+  replyCount?: number
   attachments: Attachment[]
 }
 

@@ -18,7 +18,7 @@ const COMMENT = {
   body: 'Hello `highlighted` world',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
-  deletedAt: null,
+  deletedAt: null as string | null,
   attachments: [],
 }
 
@@ -180,6 +180,31 @@ describe('CommentSection replies', () => {
     const list = await screen.findByRole('list', { name: 'Trả lời' })
     expect(list).toHaveTextContent('a reply')
     expect(screen.getByRole('heading', { name: 'Bình luận (2)' })).toBeInTheDocument()
+  })
+
+  it('renders a deleted root as a placeholder with no actions, replies kept and repliable', async () => {
+    const tombstone = { ...COMMENT, deletedAt: '2026-01-02T00:00:00.000Z', body: '' }
+    mockCommon([tombstone, REPLY])
+    const posted: unknown[] = []
+    server.use(
+      http.post(url('/feedbacks/f1/comments'), async ({ request }) => {
+        posted.push(await request.json())
+        return HttpResponse.json({ ...COMMENT, id: 'c3' }, { status: 201 })
+      }),
+    )
+    renderWithProviders(<CommentSection feedbackId="f1" />)
+
+    expect(await screen.findByText('Bình luận đã bị xóa')).toBeInTheDocument()
+    expect(screen.getByText('a reply')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Bình luận (1)' })).toBeInTheDocument()
+    // Only the reply has a Trả lời button; the tombstone has none.
+    const replyButtons = screen.getAllByRole('button', { name: 'Trả lời' })
+    expect(replyButtons).toHaveLength(1)
+
+    await userEvent.click(replyButtons[0])
+    await userEvent.type(screen.getAllByLabelText('Nội dung bình luận')[0], 'x')
+    await userEvent.click(screen.getByRole('button', { name: 'Gửi trả lời' }))
+    await waitFor(() => expect(posted).toEqual([{ body: 'x', parentId: 'c1' }]))
   })
 
   it('posts a reply with the parent id, from a reply to a reply too', async () => {

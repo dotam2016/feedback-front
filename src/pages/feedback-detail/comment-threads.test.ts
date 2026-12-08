@@ -45,6 +45,14 @@ describe('groupIntoThreads', () => {
     expect(threads.map((t) => t.root.id)).toEqual(['r1'])
   })
 
+  it('keeps a tombstone root with its replies as one thread', () => {
+    const tombstone = { ...c('a'), deletedAt: '2026-01-02T00:00:00Z', body: '' }
+    const threads = groupIntoThreads([tombstone, c('r1', 'a'), c('r2', 'r1')])
+    expect(threads).toHaveLength(1)
+    expect(threads[0].root.deletedAt).not.toBeNull()
+    expect(threads[0].replies.map((r) => r.id)).toEqual(['r1', 'r2'])
+  })
+
   it('does not loop on a cyclic parent chain', () => {
     expect(() => groupIntoThreads([c('a', 'b'), c('b', 'a')])).not.toThrow()
   })
