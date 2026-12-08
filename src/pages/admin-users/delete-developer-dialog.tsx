@@ -41,6 +41,9 @@ export function DeleteDeveloperDialog({ user, onClose, onDeleted }: Props) {
   const [confirmText, setConfirmText] = useState('')
   const [error, setError] = useState<string | null>(null)
   const mutation = useDeleteUserMutation()
+  // Keep the last user so the content stays intact during the close animation.
+  const [shownUser, setShownUser] = useState(user)
+  if (user && user !== shownUser) setShownUser(user)
 
   const close = () => {
     setConfirmText('')
@@ -76,9 +79,9 @@ export function DeleteDeveloperDialog({ user, onClose, onDeleted }: Props) {
         <DialogHeader>
           <DialogTitle>Xóa tài khoản developer</DialogTitle>
           <DialogDescription>
-            Bạn sắp xóa <strong>{user?.name}</strong> ({user?.username}). Tài
-            khoản này sẽ không thể đăng nhập nữa; lịch sử (feedback, bình
-            luận...) vẫn được giữ lại.
+            Bạn sắp xóa <strong>{shownUser?.name}</strong> (
+            {shownUser?.username}). Tài khoản này sẽ không thể đăng nhập nữa;
+            lịch sử (feedback, bình luận...) vẫn được giữ lại.
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-2">

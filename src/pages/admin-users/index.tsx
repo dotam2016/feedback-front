@@ -49,12 +49,16 @@ export function AdminUsersPage() {
           me?.role === 'reviewer' &&
           user.role === 'developer' &&
           user.id !== me.sub,
-        onDelete: setDeleting,
+        onDelete: (user) => {
+          setNotice(null)
+          setDeleting(user)
+        },
       }),
     [me],
   )
 
   const updateStatus = (value: string) => {
+    setNotice(null)
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev)
