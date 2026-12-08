@@ -1,13 +1,44 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { userService } from '@/services/user.service'
 import type { ApiErrorBody } from '@/lib/axios'
-import type { User, UserLookup } from '@/types/user'
+import type { AccountStatus } from '@/types/auth'
+import type { CreateUserPayload, User, UserLookup } from '@/types/user'
 
-export function useUsersQuery(options?: { enabled?: boolean }) {
+export function useUsersQuery(options?: {
+  enabled?: boolean
+  status?: AccountStatus
+}) {
   return useQuery<User[], ApiErrorBody>({
-    queryKey: ['users'],
-    queryFn: userService.list,
+    // Keep the unfiltered key as ['users'] so existing callers/invalidations are unaffected.
+    queryKey: options?.status
+      ? ['users', { status: options.status }]
+      : ['users'],
+    queryFn: () => userService.list(options?.status),
     enabled: options?.enabled,
+  })
+}
+
+export function useCreateUserMutation() {
+  const queryClient = useQueryClient()
+  return useMutation<User, ApiErrorBody, CreateUserPayload>({
+    mutationFn: userService.create,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
+  })
+}
+
+export function useUnlockUserMutation() {
+  const queryClient = useQueryClient()
+  return useMutation<User, ApiErrorBody, string>({
+    mutationFn: userService.unlock,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
+  })
+}
+
+export function useResetPasswordMutation() {
+  const queryClient = useQueryClient()
+  return useMutation<User, ApiErrorBody, string>({
+    mutationFn: userService.resetPassword,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
   })
 }
 

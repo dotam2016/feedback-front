@@ -8,3 +8,10 @@ export interface PermissionSettings {
   updatedBy: string
   updatedAt: string
 }
+
+export type UpdatePermissionSettingsPayload = Partial<
+  Pick<
+    PermissionSettings,
+    'developerFeedbackVisibility' | 'allowDeveloperViewDeveloperList' | 'allowDeveloperUpdateStatus'
+  >
+>

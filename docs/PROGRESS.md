@@ -62,6 +62,20 @@ index.
    and `3c735f3`. Manually verified end-to-end with Playwright against the
    real local backend as both Reviewer and Developer.
 
+## Missing pages sweep (branch `feature/missing-pages`, 2026-12-07)
+
+Closed the gaps between plan sections 9-12 and the existing backend routes:
+
+- **Role guard** (`routes/RequireRole.tsx`, UX-only; backend stays authoritative) + role-filtered sidebar.
+- **Admin users**: `/admin/users` (status filter), `/admin/users/new`, `/admin/users/:userId` (unlock, reset password with confirm). No `GET /users/:id` exists, so the detail reads from the list.
+- **Settings**: `/settings/account` (name, avatar URL, change password), `/settings/permissions` (reviewer).
+- **Notifications**: bell + unread badge, `/notifications` (mark read / read-all / cursor "load more"), Socket.IO realtime (`hooks/useNotifications.ts`, cookie-authenticated).
+- **Storage cleanup**: `/admin/storage-cleanup` preview -> confirm (refuses an empty filter).
+- **Comments** on the feedback detail page: Markdown Write/Preview editor, toolbar, paste/attach image upload, copy permalink, `?commentId=` scroll + highlight, edit/delete.
+- **Dashboard / Developers / Issues**: wired to backend contract `docs/api-dashboard-developers.md` (backend repo); `/issues` is a read-only list.
+
+Known deviations from the plan: see the final report in the PR/hand-off (notifications page lives at `/notifications`, avatar is a URL field because the backend has no avatar upload, `/settings/profile` merged into `/settings/account`, `/comments/:commentId` redirect and `/settings/notifications` (browser push, Phase 8) not built).
+
 ## Backend gaps discovered (see `docs/backend-followups.md`)
 
 Status as of 2026-08-07 (re-verified against live backend + read backend

@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { authService } from '@/services/auth.service'
+import { userService } from '@/services/user.service'
 import { accountService } from '@/services/account.service'
 import { useAuthStore } from '@/stores/auth.store'
 import type { ApiErrorBody } from '@/lib/axios'
+import type { UpdateProfilePayload, User } from '@/types/user'
 import type {
   ChangePasswordPayload,
   GatePayload,
@@ -14,6 +16,7 @@ import type {
 
 const ME_QUERY_KEY = ['auth', 'me'] as const
 const PROFILE_QUERY_KEY = ['auth', 'profile'] as const
+const SELF_QUERY_KEY = ['users', 'me'] as const
 
 export const GATE_NOT_PASSED_MESSAGE = 'App access gate not passed.'
 
@@ -94,5 +97,39 @@ export function useChangePasswordMutation() {
         current ? { ...current, mustChangePassword: false } : current,
       )
     },
+  })
+}
+
+export function useUploadAvatarMutation() {
+  const queryClient = useQueryClient()
+  return useMutation<User, ApiErrorBody, File>({
+    mutationFn: userService.uploadAvatar,
+    onSuccess: (user) => queryClient.setQueryData(SELF_QUERY_KEY, user),
+  })
+}
+
+export function useDeleteAvatarMutation() {
+  const queryClient = useQueryClient()
+  return useMutation<User, ApiErrorBody, void>({
+    mutationFn: userService.deleteAvatar,
+    onSuccess: (user) => queryClient.setQueryData(SELF_QUERY_KEY, user),
+  })
+}
+
+/** Full own profile from GET /users/me — unlike useLoginProfile it survives a hard refresh. */
+export function useProfileQuery() {
+  const meQuery = useMeQuery()
+  return useQuery<User, ApiErrorBody>({
+    queryKey: SELF_QUERY_KEY,
+    queryFn: userService.getMe,
+    enabled: meQuery.isSuccess,
+  })
+}
+
+export function useUpdateProfileMutation() {
+  const queryClient = useQueryClient()
+  return useMutation<User, ApiErrorBody, UpdateProfilePayload>({
+    mutationFn: userService.updateMe,
+    onSuccess: (user) => queryClient.setQueryData(SELF_QUERY_KEY, user),
   })
 }
