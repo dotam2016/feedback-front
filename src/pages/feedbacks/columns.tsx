@@ -27,6 +27,11 @@ export function createFeedbackColumns(issuesById: Map<string, Issue>): ColumnDef
     {
       accessorKey: 'title',
       header: 'Tiêu đề',
+      cell: ({ row }) => (
+        <span className="block max-w-xs truncate" title={row.original.title}>
+          {row.original.title}
+        </span>
+      ),
     },
     {
       accessorKey: 'status',
