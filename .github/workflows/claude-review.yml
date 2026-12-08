@@ -1,7 +1,7 @@
 # Claude PR review.
-# Owner setup: (1) add secret ANTHROPIC_API_KEY in repo Settings > Secrets and variables > Actions;
 # Owner setup: (1) create secret CLAUDE_CODE_OAUTH_TOKEN by running /install-github-app or `claude setup-token`, then add it in repo Settings > Secrets and variables > Actions;
 # (2) install the Claude GitHub App (/install-github-app does this too).
+name: Claude Review
 
 on:
   pull_request:
