@@ -47,6 +47,10 @@ export const userService = {
     const { data } = await api.post<User>(`/users/${id}/reset-password`)
     return data
   },
+  async remove(id: string): Promise<{ success: boolean }> {
+    const { data } = await api.delete<{ success: boolean }>(`/users/${id}`)
+    return data
+  },
 
   async lookup(ids: string[]): Promise<UserLookup[]> {
     const { data } = await api.get<UserLookup[]>('/users/lookup', {

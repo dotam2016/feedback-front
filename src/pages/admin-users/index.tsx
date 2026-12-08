@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { TableData } from '@/components/TableData'
@@ -12,9 +12,12 @@ import {
 } from '@/components/ui/select'
 import { ACCOUNT_STATUS_LABEL } from '@/constants/constant'
 import { PATHS } from '@/routes/paths'
+import { useMeQuery } from '@/hooks/useAuth'
 import { useUsersQuery } from '@/hooks/useUsers'
 import type { AccountStatus } from '@/types/auth'
+import type { User } from '@/types/user'
 import { createUserColumns } from './columns'
+import { DeleteDeveloperDialog } from './delete-developer-dialog'
 
 const STATUS_OPTIONS: AccountStatus[] = [
   'active',
@@ -34,9 +37,28 @@ export function AdminUsersPage() {
   const status = isAccountStatus(statusParam) ? statusParam : undefined
 
   const usersQuery = useUsersQuery({ status })
-  const columns = useMemo(() => createUserColumns(), [])
+  const meQuery = useMeQuery()
+  const [deleting, setDeleting] = useState<User | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const me = meQuery.data
+  const columns = useMemo(
+    () =>
+      createUserColumns({
+        // Only the top role may delete, only developers, never themselves.
+        canDelete: (user) =>
+          me?.role === 'reviewer' &&
+          user.role === 'developer' &&
+          user.id !== me.sub,
+        onDelete: (user) => {
+          setNotice(null)
+          setDeleting(user)
+        },
+      }),
+    [me],
+  )
 
   const updateStatus = (value: string) => {
+    setNotice(null)
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev)
@@ -60,6 +82,12 @@ export function AdminUsersPage() {
           Tạo tài khoản
         </Button>
       </div>
+
+      {notice && (
+        <p role="status" className="text-sm">
+          {notice}
+        </p>
+      )}
 
       <Select value={status ?? ALL_VALUE} onValueChange={updateStatus}>
         <SelectTrigger className="w-56" aria-label="Trạng thái tài khoản">
@@ -88,6 +116,14 @@ export function AdminUsersPage() {
         }
         emptyMessage="Không có tài khoản nào phù hợp."
         onRowClick={(user) => navigate(PATHS.adminUserDetail(user.id))}
+      />
+
+      <DeleteDeveloperDialog
+        user={deleting}
+        onClose={() => setDeleting(null)}
+        onDeleted={(user) =>
+          setNotice(`Đã xóa tài khoản developer ${user.username}.`)
+        }
       />
     </div>
   )

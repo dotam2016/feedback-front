@@ -42,6 +42,24 @@ export function useResetPasswordMutation() {
   })
 }
 
+export function useDeleteUserMutation() {
+  const queryClient = useQueryClient()
+  const invalidateLists = () => {
+    queryClient.invalidateQueries({ queryKey: ['users'] })
+    queryClient.invalidateQueries({ queryKey: ['developers'] })
+    queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+  }
+  return useMutation<{ success: boolean }, ApiErrorBody, string>({
+    mutationFn: userService.remove,
+    // Soft-deleted accounts disappear from the users, developers and dashboard lists.
+    // A 404 means the account is already gone, so refresh to drop the stale row too.
+    onSuccess: invalidateLists,
+    onError: (error) => {
+      if (error.statusCode === 404) invalidateLists()
+    },
+  })
+}
+
 export function useUsersLookupQuery(ids: string[]) {
   const sortedIds = [...ids].sort()
   return useQuery<UserLookup[], ApiErrorBody>({

@@ -5,12 +5,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/msw/server'
 import { api } from '@/lib/axios'
-import { useUsersLookupQuery } from './useUsers'
+import { useDeleteUserMutation, useUsersLookupQuery } from './useUsers'
 
 function createWrapper() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
   return function Wrapper({ children }: { children: ReactNode }) {
-    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    return (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
   }
 }
 
@@ -27,9 +31,12 @@ describe('useUsersLookupQuery', () => {
       }),
     )
 
-    const { result } = renderHook(() => useUsersLookupQuery(['dev-2', 'dev-1']), {
-      wrapper: createWrapper(),
-    })
+    const { result } = renderHook(
+      () => useUsersLookupQuery(['dev-2', 'dev-1']),
+      {
+        wrapper: createWrapper(),
+      },
+    )
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(result.current.data).toEqual([
@@ -41,8 +48,34 @@ describe('useUsersLookupQuery', () => {
   it('does not fire a request when given an empty id list', () => {
     // Deliberately no handler registered for /users/lookup — onUnhandledRequest:
     // 'error' (src/test/setup.ts) would fail this test if a request went out.
-    const { result } = renderHook(() => useUsersLookupQuery([]), { wrapper: createWrapper() })
+    const { result } = renderHook(() => useUsersLookupQuery([]), {
+      wrapper: createWrapper(),
+    })
 
     expect(result.current.fetchStatus).toBe('idle')
+  })
+})
+
+describe('useDeleteUserMutation', () => {
+  it('invalidates the users, developers and dashboard queries on success', async () => {
+    server.use(
+      http.delete(`${api.defaults.baseURL}/users/d1`, () =>
+        HttpResponse.json({ success: true }),
+      ),
+    )
+    const queryClient = new QueryClient()
+    const keys = [['users'], ['developers'], ['dashboard']]
+    keys.forEach((key) => queryClient.setQueryData(key, []))
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+
+    const { result } = renderHook(() => useDeleteUserMutation(), { wrapper })
+    result.current.mutate('d1')
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    keys.forEach((key) =>
+      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true),
+    )
   })
 })
