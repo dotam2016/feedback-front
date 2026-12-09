@@ -16,6 +16,7 @@ import {
 import { useUsersLookupQuery } from '@/hooks/useUsers'
 import type { Attachment, FeedbackComment } from '@/types/comment'
 import { CommentEditor } from './comment-editor'
+import { groupIntoThreads, type CommentThread } from './comment-threads'
 import { MarkdownBody } from './markdown-body'
 
 const HIGHLIGHT_MS = 3000
@@ -30,6 +31,8 @@ interface CommentItemProps {
   authorName: string
   canEdit: boolean
   canDelete: boolean
+  /** Opens the thread's reply box; omitted when replying is not possible. */
+  onReply?: () => void
 }
 
 function CommentItem({
@@ -38,6 +41,7 @@ function CommentItem({
   authorName,
   canEdit,
   canDelete,
+  onReply,
 }: CommentItemProps) {
   const [isEditing, setIsEditing] = useState(false)
   const [draft, setDraft] = useState(comment.body)
@@ -88,6 +92,16 @@ function CommentItem({
                     ? 'Không copy được'
                     : 'Copy link'}
               </Button>
+              {onReply && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onReply}
+                >
+                  Trả lời
+                </Button>
+              )}
               {canEdit && !isEditing && (
                 <Button
                   type="button"
@@ -164,6 +178,144 @@ function CommentItem({
   )
 }
 
+/** Draft + attachment-upload state shared by the top-level composer and reply boxes. */
+function useCommentComposer(feedbackId: string, parentId?: string) {
+  const createMutation = useCreateCommentMutation(feedbackId)
+  const uploadMutation = useUploadAttachmentMutation(feedbackId)
+  const [draft, setDraft] = useState('')
+  const [uploaded, setUploaded] = useState<Attachment[]>([])
+
+  const uploadFile = async (file: File) => {
+    const attachment = await uploadMutation.mutateAsync(file)
+    setUploaded((current) => [...current, attachment])
+    return attachment
+  }
+
+  const submit = (onDone?: () => void) => {
+    // Only link uploads whose URL is still referenced in the final body (the user may have deleted the markdown).
+    const attachmentIds = uploaded
+      .filter(
+        (attachment) =>
+          attachment.fileUrl && draft.includes(attachment.fileUrl),
+      )
+      .map((attachment) => attachment.id)
+    createMutation.mutate(
+      {
+        body: draft,
+        ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
+        ...(parentId ? { parentId } : {}),
+      },
+      {
+        onSuccess: () => {
+          setDraft('')
+          setUploaded([])
+          onDone?.()
+        },
+      },
+    )
+  }
+
+  return { draft, setDraft, uploadFile, submit, createMutation }
+}
+
+interface ThreadProps {
+  thread: CommentThread
+  feedbackId: string
+  nameOf: (id: string | null) => string
+  meId: string | undefined
+  isReviewer: boolean
+}
+
+// Threads with more replies than this can be collapsed.
+const COLLAPSE_AFTER = 3
+
+function CommentThreadItem({
+  thread,
+  feedbackId,
+  nameOf,
+  meId,
+  isReviewer,
+}: ThreadProps) {
+  const [isReplying, setIsReplying] = useState(false)
+  const [isCollapsed, setIsCollapsed] = useState(false)
+  const composer = useCommentComposer(feedbackId, thread.root.id)
+  const { replies } = thread
+
+  const itemProps = (comment: FeedbackComment) => ({
+    comment,
+    feedbackId,
+    authorName: nameOf(comment.authorId),
+    canEdit: !!meId && comment.authorId === meId,
+    canDelete: isReviewer || (!!meId && comment.authorId === meId),
+    // A reply to a reply attaches to the same thread (GitLab style), so every item opens the one reply box.
+    onReply: () => {
+      setIsCollapsed(false)
+      setIsReplying(true)
+    },
+  })
+
+  return (
+    <li className="flex flex-col gap-2">
+      {thread.root.deletedAt ? (
+        <p
+          id={`comment-${thread.root.id}`}
+          className="rounded-lg border border-dashed px-4 py-3 text-sm italic text-muted-foreground"
+        >
+          Bình luận đã bị xóa
+        </p>
+      ) : (
+        <ul>
+          <CommentItem {...itemProps(thread.root)} />
+        </ul>
+      )}
+      {replies.length > COLLAPSE_AFTER && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="self-start"
+          aria-expanded={!isCollapsed}
+          onClick={() => setIsCollapsed((value) => !value)}
+        >
+          {isCollapsed ? `Hiện ${replies.length} trả lời` : 'Ẩn trả lời'}
+        </Button>
+      )}
+      {(replies.length > 0 || isReplying) && (
+        <div className="ml-6 flex flex-col gap-2 border-l-2 pl-4 sm:ml-10">
+          {!isCollapsed && replies.length > 0 && (
+            <ul className="flex flex-col gap-2" aria-label="Trả lời">
+              {replies.map((reply) => (
+                <CommentItem key={reply.id} {...itemProps(reply)} />
+              ))}
+            </ul>
+          )}
+          {isReplying && (
+            <Card>
+              <CardContent>
+                <CommentEditor
+                  value={composer.draft}
+                  onChange={composer.setDraft}
+                  submitLabel="Gửi trả lời"
+                  isSubmitting={composer.createMutation.isPending}
+                  errorMessage={composer.createMutation.error?.message?.join(
+                    ' ',
+                  )}
+                  uploadFile={composer.uploadFile}
+                  onCancel={() => {
+                    composer.setDraft('')
+                    setIsReplying(false)
+                  }}
+                  onSubmit={() => composer.submit(() => setIsReplying(false))}
+                />
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
 interface CommentSectionProps {
   feedbackId: string
 }
@@ -173,10 +325,7 @@ export function CommentSection({ feedbackId }: CommentSectionProps) {
   const targetCommentId = searchParams.get('commentId')
   const meQuery = useMeQuery()
   const commentsQuery = useCommentsQuery(feedbackId)
-  const createMutation = useCreateCommentMutation(feedbackId)
-  const uploadMutation = useUploadAttachmentMutation(feedbackId)
-  const [draft, setDraft] = useState('')
-  const [uploaded, setUploaded] = useState<Attachment[]>([])
+  const composer = useCommentComposer(feedbackId)
   const scrolledFor = useRef<string | null>(null)
 
   const comments = commentsQuery.data
@@ -211,38 +360,14 @@ export function CommentSection({ feedbackId }: CommentSectionProps) {
     )
   }, [targetCommentId, comments])
 
-  const uploadFile = async (file: File) => {
-    const attachment = await uploadMutation.mutateAsync(file)
-    setUploaded((current) => [...current, attachment])
-    return attachment
-  }
-
-  const onSubmit = () => {
-    // Only link uploads whose URL is still referenced in the final body (the user may have deleted the markdown).
-    const attachmentIds = uploaded
-      .filter(
-        (attachment) =>
-          attachment.fileUrl && draft.includes(attachment.fileUrl),
-      )
-      .map((attachment) => attachment.id)
-    createMutation.mutate(
-      { body: draft, ...(attachmentIds.length > 0 ? { attachmentIds } : {}) },
-      {
-        onSuccess: () => {
-          setDraft('')
-          setUploaded([])
-        },
-      },
-    )
-  }
-
   const meId = meQuery.data?.sub
   const isReviewer = meQuery.data?.role === 'reviewer'
+  const threads = groupIntoThreads(comments ?? [])
 
   return (
     <section className="flex flex-col gap-4" aria-label="Bình luận">
       <h2 className="text-lg font-semibold">
-        Bình luận{comments ? ` (${comments.length})` : ''}
+        Bình luận{comments ? ` (${comments.filter((c) => !c.deletedAt).length})` : ''}
       </h2>
 
       {commentsQuery.isPending && (
@@ -256,14 +381,14 @@ export function CommentSection({ feedbackId }: CommentSectionProps) {
       )}
 
       <ul className="flex flex-col gap-3">
-        {comments?.map((comment) => (
-          <CommentItem
-            key={comment.id}
-            comment={comment}
+        {threads.map((thread) => (
+          <CommentThreadItem
+            key={thread.root.id}
+            thread={thread}
             feedbackId={feedbackId}
-            authorName={nameOf(comment.authorId)}
-            canEdit={!!meId && comment.authorId === meId}
-            canDelete={isReviewer || (!!meId && comment.authorId === meId)}
+            nameOf={nameOf}
+            meId={meId}
+            isReviewer={isReviewer}
           />
         ))}
       </ul>
@@ -271,13 +396,13 @@ export function CommentSection({ feedbackId }: CommentSectionProps) {
       <Card>
         <CardContent>
           <CommentEditor
-            value={draft}
-            onChange={setDraft}
+            value={composer.draft}
+            onChange={composer.setDraft}
             submitLabel="Gửi bình luận"
-            isSubmitting={createMutation.isPending}
-            errorMessage={createMutation.error?.message?.join(' ')}
-            uploadFile={uploadFile}
-            onSubmit={onSubmit}
+            isSubmitting={composer.createMutation.isPending}
+            errorMessage={composer.createMutation.error?.message?.join(' ')}
+            uploadFile={composer.uploadFile}
+            onSubmit={() => composer.submit()}
           />
         </CardContent>
       </Card>

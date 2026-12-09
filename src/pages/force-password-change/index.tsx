@@ -2,7 +2,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/ui/password-input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { APP_NAME } from '@/constants/constant'
@@ -74,9 +74,8 @@ export function ForcePasswordChangePage() {
           <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="currentPassword">Mật khẩu hiện tại</Label>
-              <Input
+              <PasswordInput
                 id="currentPassword"
-                type="password"
                 autoComplete="current-password"
                 aria-invalid={!!errors.currentPassword}
                 {...register('currentPassword')}
@@ -88,9 +87,8 @@ export function ForcePasswordChangePage() {
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="newPassword">Mật khẩu mới</Label>
-              <Input
+              <PasswordInput
                 id="newPassword"
-                type="password"
                 autoComplete="new-password"
                 aria-invalid={!!errors.newPassword}
                 {...register('newPassword')}
@@ -102,9 +100,8 @@ export function ForcePasswordChangePage() {
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="confirmPassword">Nhập lại mật khẩu mới</Label>
-              <Input
+              <PasswordInput
                 id="confirmPassword"
-                type="password"
                 autoComplete="new-password"
                 aria-invalid={!!errors.confirmPassword}
                 {...register('confirmPassword')}

@@ -14,10 +14,11 @@ const COMMENT = {
   feedbackId: 'f1',
   authorId: 'test-reviewer-id',
   commentNo: 1,
+  parentId: null as string | null,
   body: 'Hello `highlighted` world',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
-  deletedAt: null,
+  deletedAt: null as string | null,
   attachments: [],
 }
 
@@ -166,6 +167,93 @@ describe('CommentSection', () => {
     expect(
       screen.getAllByText('code').some((el) => el.tagName === 'CODE'),
     ).toBe(true)
+  })
+})
+
+describe('CommentSection replies', () => {
+  const REPLY = { ...COMMENT, id: 'c2', parentId: 'c1', body: 'a reply' }
+
+  it('shows replies indented under their parent', async () => {
+    mockCommon([COMMENT, REPLY])
+    renderWithProviders(<CommentSection feedbackId="f1" />)
+
+    const list = await screen.findByRole('list', { name: 'Trả lời' })
+    expect(list).toHaveTextContent('a reply')
+    expect(screen.getByRole('heading', { name: 'Bình luận (2)' })).toBeInTheDocument()
+  })
+
+  it('renders a deleted root as a placeholder with no actions, replies kept and repliable', async () => {
+    const tombstone = { ...COMMENT, deletedAt: '2026-01-02T00:00:00.000Z', body: '' }
+    mockCommon([tombstone, REPLY])
+    const posted: unknown[] = []
+    server.use(
+      http.post(url('/feedbacks/f1/comments'), async ({ request }) => {
+        posted.push(await request.json())
+        return HttpResponse.json({ ...COMMENT, id: 'c3' }, { status: 201 })
+      }),
+    )
+    renderWithProviders(<CommentSection feedbackId="f1" />)
+
+    expect(await screen.findByText('Bình luận đã bị xóa')).toBeInTheDocument()
+    expect(screen.getByText('a reply')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Bình luận (1)' })).toBeInTheDocument()
+    // Only the reply has a Trả lời button; the tombstone has none.
+    const replyButtons = screen.getAllByRole('button', { name: 'Trả lời' })
+    expect(replyButtons).toHaveLength(1)
+
+    await userEvent.click(replyButtons[0])
+    await userEvent.type(screen.getAllByLabelText('Nội dung bình luận')[0], 'x')
+    await userEvent.click(screen.getByRole('button', { name: 'Gửi trả lời' }))
+    await waitFor(() => expect(posted).toEqual([{ body: 'x', parentId: 'c1' }]))
+  })
+
+  it('posts a reply with the parent id, from a reply to a reply too', async () => {
+    mockCommon([COMMENT, REPLY])
+    const posted: unknown[] = []
+    server.use(
+      http.post(url('/feedbacks/f1/comments'), async ({ request }) => {
+        posted.push(await request.json())
+        return HttpResponse.json({ ...COMMENT, id: 'c3' }, { status: 201 })
+      }),
+    )
+    renderWithProviders(<CommentSection feedbackId="f1" />)
+    await screen.findByText('a reply')
+
+    // Replying to the reply (second "Trả lời") attaches to the root thread.
+    await userEvent.click(screen.getAllByRole('button', { name: 'Trả lời' })[1])
+    await userEvent.type(screen.getAllByLabelText('Nội dung bình luận')[0], 'nested')
+    await userEvent.click(screen.getByRole('button', { name: 'Gửi trả lời' }))
+
+    await waitFor(() => expect(posted).toEqual([{ body: 'nested', parentId: 'c1' }]))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Gửi trả lời' })).toBeNull(),
+    )
+  })
+
+  it('cancels a reply without posting', async () => {
+    mockCommon()
+    renderWithProviders(<CommentSection feedbackId="f1" />)
+    await screen.findByText('Rev One')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Trả lời' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Huỷ' }))
+    expect(screen.queryByRole('button', { name: 'Gửi trả lời' })).toBeNull()
+  })
+
+  it('collapses and expands long threads', async () => {
+    const replies = [1, 2, 3, 4].map((n) => ({
+      ...REPLY,
+      id: `r${n}`,
+      body: `reply ${n}`,
+    }))
+    mockCommon([COMMENT, ...replies])
+    renderWithProviders(<CommentSection feedbackId="f1" />)
+    await screen.findByText('reply 1')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ẩn trả lời' }))
+    expect(screen.queryByText('reply 1')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Hiện 4 trả lời' }))
+    expect(screen.getByText('reply 4')).toBeInTheDocument()
   })
 })
 

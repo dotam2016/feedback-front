@@ -20,14 +20,20 @@ export interface FeedbackComment {
   feedbackId: string | null
   authorId: string | null
   commentNo: number | null
+  /** Parent comment id; null for top-level comments. */
+  parentId: string | null
   body: string
   createdAt: string
   updatedAt: string
+  /** Set on a tombstone: a deleted root kept only because it still has live replies (body is empty). */
   deletedAt: string | null
+  /** Live replies under this comment (0 on replies). */
+  replyCount?: number
   attachments: Attachment[]
 }
 
 export interface CreateCommentPayload {
   body: string
   attachmentIds?: string[]
+  parentId?: string
 }
